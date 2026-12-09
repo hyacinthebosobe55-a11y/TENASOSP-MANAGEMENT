@@ -30,6 +30,8 @@ function App() {
   const [showCentreForm, setShowCentreForm] = useState(false);
   const [candidate, setCandidate] = useState({ matricule: "", nom: "", postnom: "", prenom: "", sexe: "F", age: "", lieu: "", date: "", choix1: "", choix2: "", choix3: "" });
   const [candidates, setCandidates] = useState([]);
+  const [etablissements, setEtablissements] = useState([]);
+  const [etabForm, setEtabForm] = useState({ nom:"", matricule:"", regime:"", codeRegime:"", commune:"", centre:"", chef:"", email:"", identifiant:"", motDePasse:"" });
   const [notice, setNotice] = useState("Bienvenue sur TENASOSP MANAGEMENT. Les modules de gestion sont en cours de mise en place.");
 
   const nav = (label) => { setActive(label); setMenuOpen(false); };
@@ -73,7 +75,24 @@ function App() {
             <div className="table-tools"><span>{sortedCandidates.length} candidat(s) dans cette démonstration</span><button className="secondary-button"><Send size={15}/> Envoyer à l'administrateur</button></div>
             <DataTable headers={["Nº","Matricule","Nom","Post-nom","Prénom","Sexe","Âge","Lieu naissance","Date naissance","Choix 1 / 2 / 3"]} rows={sortedCandidates.map((c,i)=>[i+1,c.matricule,c.nom,c.postnom,c.prenom,c.sexe,c.age,c.lieu,c.date,[c.choix1,c.choix2,c.choix3].join(" / ")])}/>
           </section>}
-          {active === "Établissements" && <Placeholder title="Gestion des établissements" description="Créer les établissements, attribuer les identifiants et mots de passe, les rattacher à un centre et recevoir leurs listes nominales." fields={["Nom de l'établissement","Code établissement","Commune","Centre d'examen","Responsable"]}/>}
+          {active === "Établissements" && <section className="panel module-panel"><div className="panel-title"><div><h3>Gestion des établissements</h3><p>L'administrateur crée les établissements, les rattache à un centre existant et crée le compte du chef d'établissement.</p></div></div>
+            <form className="form-grid" onSubmit={e=>{e.preventDefault();setEtablissements([...etablissements,{...etabForm}]);setEtabForm({nom:"",matricule:"",regime:"",codeRegime:"",commune:"",centre:"",chef:"",email:"",identifiant:"",motDePasse:""});setNotice("Établissement et compte du chef ajoutés à cette démonstration. La création réelle des comptes sera activée avec Supabase.");}}>
+              <label>Nom de l'établissement<input required value={etabForm.nom} onChange={e=>setEtabForm({...etabForm,nom:e.target.value})}/></label>
+              <label>Matricule de l'établissement<input required value={etabForm.matricule} onChange={e=>setEtabForm({...etabForm,matricule:e.target.value})} placeholder="Matricule officiel"/></label>
+              <label>Régime de gestion (R.G)<input required value={etabForm.regime} onChange={e=>setEtabForm({...etabForm,regime:e.target.value})} placeholder="Régime de gestion"/></label>
+              <label>Code du régime de gestion<input required value={etabForm.codeRegime} onChange={e=>setEtabForm({...etabForm,codeRegime:e.target.value})}/></label>
+              <label>Commune<input required value={etabForm.commune} onChange={e=>setEtabForm({...etabForm,commune:e.target.value})}/></label>
+              <label>Centre d'examen<select required value={etabForm.centre} onChange={e=>setEtabForm({...etabForm,centre:e.target.value})}><option value="">Choisir un centre déjà créé</option>{centres.map((c,i)=><option key={i} value={c.nom}>{c.nom} — {c.code}</option>)}</select></label>
+              <div className="form-section-label">Compte du chef d'établissement — créé par l'administrateur</div>
+              <label>Nom du chef d'établissement<input required value={etabForm.chef} onChange={e=>setEtabForm({...etabForm,chef:e.target.value})}/></label>
+              <label>E-mail du chef<input required type="email" value={etabForm.email} onChange={e=>setEtabForm({...etabForm,email:e.target.value})}/></label>
+              <label>Identifiant de connexion<input required value={etabForm.identifiant} onChange={e=>setEtabForm({...etabForm,identifiant:e.target.value})}/></label>
+              <label>Mot de passe provisoire<input required type="password" minLength="6" value={etabForm.motDePasse} onChange={e=>setEtabForm({...etabForm,motDePasse:e.target.value})}/></label>
+              <button className="primary-button" type="submit"><Plus size={16}/> Créer l'établissement et son compte</button>
+            </form>
+            <div className="table-tools"><b>{etablissements.length} établissement(s) ajouté(s)</b></div>
+            <DataTable headers={["Établissement","Matricule établissement","R.G","Code R.G","Commune","Centre","Chef d'établissement","Identifiant"]} rows={etablissements.map(x=>[x.nom,x.matricule,x.regime,x.codeRegime,x.commune,x.centre,x.chef,x.identifiant])}/>
+          </section>}
           {active === "Provinces & pools" && <Placeholder title="Référentiel géographique" description="Configurer les provinces et les pools, avec leurs codes officiels utilisés dans la matriculation." fields={["Province","Code province","Pool","Code pool"]}/>}
           {active === "Affectations" && <Placeholder title="Affectation des membres par centre" description="Affecter chefs de centre, secrétaires, surveillants et autres agents à un centre d'examen." fields={["Code centre","Nom du centre","Agent","Sexe","Province","Fonction"]}/>}
           {active === "Personnel" && <Placeholder title="Gestion du personnel" description="Enregistrer les membres du personnel et leurs fonctions pour préparer les affectations." fields={["Nom","Post-nom","Prénom","Sexe","Province","Fonction"]}/>}
