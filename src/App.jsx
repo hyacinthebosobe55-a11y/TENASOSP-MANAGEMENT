@@ -22,7 +22,18 @@ const initialCentres = [
   { province: "Province à définir", codeProvince: "15", pool: "08", nom: "Centre de démonstration", code: "41", implantation: "À compléter", hote: "École hôte à définir", location: "—" }
 ];
 
+const demoAccounts = [
+  { email:"admin@tenasosp.test", password:"Admin123!", role:"admin", name:"Administrateur du pool", establishment:"" },
+  { email:"chef1@tenasosp.test", password:"Chef123!", role:"chef", name:"Chef d'établissement A", establishment:"Institut de démonstration A" },
+  { email:"chef2@tenasosp.test", password:"Chef123!", role:"chef", name:"Chef d'établissement B", establishment:"Institut de démonstration B" },
+  { email:"chef3@tenasosp.test", password:"Chef123!", role:"chef", name:"Chef d'établissement C", establishment:"Institut de démonstration C" }
+];
+
 function App() {
+  const [sessionUser, setSessionUser] = useState(null);
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
   const [active, setActive] = useState("Tableau de bord");
   const [menuOpen, setMenuOpen] = useState(false);
   const [centres, setCentres] = useState(initialCentres);
@@ -50,11 +61,21 @@ function App() {
     e.preventDefault();
     const n = String(candidates.length + 1).padStart(3, "0");
     const code = candidate.matricule || "À générer après validation du format";
-    setCandidates([...candidates, { ...candidate, ordre: n, matricule: code, choix1:"", choix2:"", choix3:"" }]);
+    setCandidates([...candidates, { ...candidate, ordre: n, matricule: code, choix1:"", choix2:"", choix3:"", etablissement: sessionUser?.establishment || "Établissement non défini", soumisPar: sessionUser?.name || "", statut:"Reçue" }]);
     setCandidate({ matricule: "", nom: "", postnom: "", prenom: "", sexe: "F", age: "", lieu: "", date: "", choix1: "", choix2: "", choix3: "" });
-    setNotice("Candidat ajouté à la démonstration. La génération définitive du matricule sera verrouillée après validation de sa composition.");
+    setNotice("Liste nominale transmise à l’administrateur avec le nom de votre établissement.");
   };
   const sortedCandidates = useMemo(() => [...candidates].sort((a,b) => [a.nom,a.postnom,a.prenom].join(" ").localeCompare([b.nom,b.postnom,b.prenom].join(" "), "fr")), [candidates]);
+  const login = (e) => {
+    e.preventDefault();
+    const found = demoAccounts.find(a => a.email.toLowerCase() === loginEmail.trim().toLowerCase() && a.password === loginPassword);
+    if (!found) { setLoginError("Identifiant ou mot de passe incorrect."); return; }
+    setSessionUser(found); setLoginError(""); setActive("Tableau de bord");
+    setNotice(found.role === "admin" ? "Connecté à l’espace administrateur." : "Connecté à l’espace de " + found.establishment + ".");
+  };
+  const logout = () => { setSessionUser(null); setLoginEmail(""); setLoginPassword(""); setActive("Tableau de bord"); setNotice("Vous êtes déconnecté."); };
+
+  if (!sessionUser) return <div style={{minHeight:"100vh",display:"grid",placeItems:"center",padding:20,background:"#f3f6fb"}}><div className="panel" style={{width:"min(100%,460px)",padding:28}}><div className="brand" style={{marginBottom:24}}><div className="brand-mark"><GraduationCap size={25}/></div><div><strong>TENASOSP</strong><span>MANAGEMENT</span></div></div><h2>Connexion</h2><p className="subtitle">Accédez à votre espace selon votre rôle.</p><form className="form-grid" onSubmit={login}><label>E-mail / identifiant<input required type="email" value={loginEmail} onChange={e=>setLoginEmail(e.target.value)} placeholder="Votre adresse e-mail"/></label><label>Mot de passe<input required type="password" value={loginPassword} onChange={e=>setLoginPassword(e.target.value)}/></label><button className="primary-button" type="submit">Se connecter</button></form>{loginError && <p style={{color:"#b42318"}}>{loginError}</p>}<div className="empty-state" style={{marginTop:20}}><b>Comptes de démonstration</b><span>Administrateur : admin@tenasosp.test / Admin123!</span><span>Chef A : chef1@tenasosp.test / Chef123!</span><span>Chef B : chef2@tenasosp.test / Chef123!</span><span>Chef C : chef3@tenasosp.test / Chef123!</span><small>Comptes temporaires de test, non sécurisés pour la production.</small></div></div></div>;
 
   return (
     <div className="app-shell">
@@ -65,7 +86,7 @@ function App() {
         <div className="sidebar-bottom"><button className="nav-item" onClick={() => nav("Paramètres")}><Settings size={19}/><span>Paramètres</span></button><div className="secure-note"><ShieldCheck size={17}/><span>Accès sécurisé<br/>Gestion par rôles</span></div></div>
       </aside>
       <main className="main-area">
-        <header className="topbar"><button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)}><Menu/></button><div className="breadcrumb">TENASOSP <span>/</span> {active}</div><div className="top-actions"><button className="icon-button" aria-label="Notifications"><Bell size={19}/><i/></button><div className="profile"><div className="avatar">AD</div><div className="profile-text"><b>Administrateur</b><span>Pool pédagogique</span></div><ChevronDown size={16}/></div></div></header>
+        <header className="topbar"><button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)}><Menu/></button><div className="breadcrumb">TENASOSP <span>/</span> {active}</div><div className="top-actions"><button className="icon-button" aria-label="Notifications"><Bell size={19}/><i/></button><div className="profile"><div className="avatar">{sessionUser.role === "admin" ? "AD" : "CE"}</div><div className="profile-text"><b>{sessionUser.name}</b><span>{sessionUser.role === "admin" ? "Administrateur" : sessionUser.establishment}</span></div><button className="secondary-button" onClick={logout}>Déconnexion</button></div></div></header>
         <section className="content">
           <div className="welcome-row"><div><p className="eyebrow">ESPACE D'ADMINISTRATION</p><h1>{active}</h1><p className="subtitle">Plateforme intégrée de gestion de l'examen national TENASOSP.</p></div><div className="session-chip"><CalendarDays size={16}/> Session d'examen <b>2026–2027</b></div></div>
           <div className="notice"><ShieldCheck size={20}/><div><b>État du projet</b><span>{notice}</span></div></div>
@@ -74,10 +95,16 @@ function App() {
             {showCentreForm && <form className="form-grid" onSubmit={addCentre}>{[["province","Province"],["codeProvince","Code province"],["pool","Code pool"],["nom","Nom du centre"],["code","Code centre"],["implantation","Implantation"],["hote","École hôte"],["location","Location"]].map(([key,label])=><label key={key}>{label}<input required value={centreForm[key]} onChange={e=>setCentreForm({...centreForm,[key]:e.target.value})}/></label>)}<button className="primary-button" type="submit">Enregistrer le centre</button></form>}
             <DataTable headers={["Province / code","Pool","Nom du centre","Code","Implantation","École hôte","Location"]} rows={centres.map(c=>[c.province+" / "+c.codeProvince,c.pool,c.nom,c.code,c.implantation,c.hote,c.location])}/>
           </section>}
-          {active === "Listes nominales" && <section className="panel module-panel"><div className="panel-title"><div><h3>Liste nominale des candidats</h3><p>Inscription, classement alphabétique et transmission à l'administrateur.</p></div><div className="button-row"><button className="secondary-button"><Upload size={16}/> Importer Excel</button><button className="secondary-button"><Download size={16}/> Exporter Excel</button><button className="secondary-button" onClick={()=>window.print()}><Printer size={16}/> Imprimer</button></div></div>
-            <form className="form-grid" onSubmit={addCandidate}>{[["nom","Nom"],["postnom","Post-nom"],["prenom","Prénom"],["age","Âge"],["lieu","Lieu de naissance"],["date","Date de naissance"]].map(([key,label])=><label key={key}>{label}<input required type={key==="date"?"date":"text"} value={candidate[key]} onChange={e=>setCandidate({...candidate,[key]:e.target.value})}/></label>)}<label>Sexe<select value={candidate.sexe} onChange={e=>setCandidate({...candidate,sexe:e.target.value})}><option>F</option><option>G</option></select></label><label>Matricule<input value={candidate.matricule} placeholder="Attribué automatiquement après validation" onChange={e=>setCandidate({...candidate,matricule:e.target.value})}/></label><button className="primary-button" type="submit"><Plus size={16}/> Ajouter à la liste</button></form>
-            <div className="table-tools"><span>{sortedCandidates.length} candidat(s) dans cette démonstration</span><button className="secondary-button"><Send size={15}/> Envoyer à l'administrateur</button></div>
-            <DataTable headers={["Nº","Matricule","Nom","Post-nom","Prénom","Sexe","Âge","Lieu naissance","Date naissance"]} rows={sortedCandidates.map((c,i)=>[i+1,c.matricule,c.nom,c.postnom,c.prenom,c.sexe,c.age,c.lieu,c.date])}/>
+          {active === "Listes nominales" && <section className="panel module-panel"><div className="panel-title"><div><h3>{sessionUser.role === "admin" ? "Listes nominales reçues des établissements" : "Ma liste nominale"}</h3><p>{sessionUser.role === "admin" ? "L'administrateur reçoit les listes et identifie chaque candidat par son établissement d'origine." : "Saisissez les candidats de votre établissement puis transmettez la liste à l'administrateur."}</p></div><div className="button-row"><button className="secondary-button" onClick={()=>window.print()}><Printer size={16}/> Imprimer</button></div></div>
+            {sessionUser.role === "chef" ? <>
+              <div className="notice"><School size={18}/><div><b>{sessionUser.establishment}</b><span>La liste sera automatiquement identifiée au nom de votre établissement.</span></div></div>
+              <form className="form-grid" onSubmit={addCandidate}>{[["nom","Nom"],["postnom","Post-nom"],["prenom","Prénom"],["age","Âge"],["lieu","Lieu de naissance"],["date","Date de naissance"]].map(([key,label])=><label key={key}>{label}<input required type={key==="date"?"date":"text"} value={candidate[key]} onChange={e=>setCandidate({...candidate,[key]:e.target.value})}/></label>)}<label>Sexe<select value={candidate.sexe} onChange={e=>setCandidate({...candidate,sexe:e.target.value})}><option>F</option><option>G</option></select></label><label>Matricule<input value={candidate.matricule} placeholder="Attribué par l'administration" onChange={e=>setCandidate({...candidate,matricule:e.target.value})}/></label><button className="primary-button" type="submit"><Plus size={16}/> Ajouter un candidat à ma liste</button></form>
+              <div className="table-tools"><span>{candidates.filter(c=>c.etablissement===sessionUser.establishment).length} candidat(s) dans votre liste</span><span>Transmettre la liste à l'administrateur après saisie.</span></div>
+              <DataTable headers={["Nº","Matricule","Nom","Post-nom","Prénom","Sexe","Âge","Lieu naissance","Date naissance"]} rows={candidates.filter(c=>c.etablissement===sessionUser.establishment).sort((a,b)=>[a.nom,a.postnom,a.prenom].join(" ").localeCompare([b.nom,b.postnom,b.prenom].join(" "),"fr")).map((c,i)=>[i+1,c.matricule,c.nom,c.postnom,c.prenom,c.sexe,c.age,c.lieu,c.date])}/>
+            </> : <>
+              <div className="table-tools"><span>{candidates.length} candidat(s) reçu(s) de {new Set(candidates.map(c=>c.etablissement)).size} établissement(s)</span></div>
+              <DataTable headers={["Établissement d'origine","Nº","Matricule","Nom","Post-nom","Prénom","Sexe","Âge","Lieu naissance","Date naissance"]} rows={[...candidates].sort((a,b)=>a.etablissement.localeCompare(b.etablissement,"fr") || [a.nom,a.postnom,a.prenom].join(" ").localeCompare([b.nom,b.postnom,b.prenom].join(" "),"fr")).map((c,i)=>[c.etablissement,i+1,c.matricule,c.nom,c.postnom,c.prenom,c.sexe,c.age,c.lieu,c.date])}/>
+            </>}
           </section>}
           {active === "Établissements" && <section className="panel module-panel"><div className="panel-title"><div><h3>Gestion des établissements</h3><p>L'administrateur crée les établissements, les rattache à un centre existant et crée le compte du chef d'établissement.</p></div></div>
             <form className="form-grid" onSubmit={e=>{e.preventDefault();setEtablissements([...etablissements,{...etabForm}]);setEtabForm({nom:"",matricule:"",regime:"",codeRegime:"",commune:"",centre:"",chef:"",email:"",identifiant:"",motDePasse:""});setNotice("Établissement et compte du chef ajoutés à cette démonstration. La création réelle des comptes sera activée avec Supabase.");}}>
