@@ -1,87 +1,85 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
-  LayoutDashboard, School, Users, Building2, ClipboardList,
-  UserCog, FileCheck2, BarChart3, Settings, Menu, Search,
-  Bell, ChevronDown, GraduationCap, CalendarDays, ShieldCheck
+  LayoutDashboard, School, Users, Building2, ClipboardList, UserCog,
+  FileCheck2, BarChart3, Settings, Menu, Bell, ChevronDown,
+  GraduationCap, CalendarDays, ShieldCheck, Plus, Search, Download,
+  Printer, Upload, Send, CheckCircle2, MapPin, FileSpreadsheet
 } from "lucide-react";
 
 const navigation = [
   { label: "Tableau de bord", icon: LayoutDashboard },
+  { label: "Provinces & pools", icon: MapPin },
   { label: "Établissements", icon: School },
-  { label: "Candidats", icon: Users },
   { label: "Centres d'examen", icon: Building2 },
+  { label: "Listes nominales", icon: Users },
   { label: "Affectations", icon: ClipboardList },
   { label: "Personnel", icon: UserCog },
-  { label: "Résultats & palmarès", icon: FileCheck2 },
-  { label: "Rapports", icon: BarChart3 }
+  { label: "Publication & palmarès", icon: FileCheck2 },
+  { label: "Statistiques", icon: BarChart3 }
+];
+
+const initialCentres = [
+  { province: "Province à définir", codeProvince: "15", pool: "08", nom: "Centre de démonstration", code: "41", implantation: "À compléter", hote: "École hôte à définir", location: "—" }
 ];
 
 function App() {
   const [active, setActive] = useState("Tableau de bord");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [centres, setCentres] = useState(initialCentres);
+  const [centreForm, setCentreForm] = useState({ province: "", codeProvince: "", pool: "", nom: "", code: "", implantation: "", hote: "", location: "" });
+  const [showCentreForm, setShowCentreForm] = useState(false);
+  const [candidate, setCandidate] = useState({ matricule: "", nom: "", postnom: "", prenom: "", sexe: "F", age: "", lieu: "", date: "", choix1: "", choix2: "", choix3: "" });
+  const [candidates, setCandidates] = useState([]);
+  const [notice, setNotice] = useState("Bienvenue sur TENASOSP MANAGEMENT. Les modules de gestion sont en cours de mise en place.");
+
+  const nav = (label) => { setActive(label); setMenuOpen(false); };
+  const addCentre = (e) => {
+    e.preventDefault();
+    setCentres([...centres, centreForm]);
+    setCentreForm({ province: "", codeProvince: "", pool: "", nom: "", code: "", implantation: "", hote: "", location: "" });
+    setShowCentreForm(false);
+    setNotice("Centre ajouté à cette démonstration. La sauvegarde permanente sera activée avec la base de données.");
+  };
+  const addCandidate = (e) => {
+    e.preventDefault();
+    const n = String(candidates.length + 1).padStart(3, "0");
+    const code = candidate.matricule || "À générer après validation du format";
+    setCandidates([...candidates, { ...candidate, ordre: n, matricule: code }]);
+    setCandidate({ matricule: "", nom: "", postnom: "", prenom: "", sexe: "F", age: "", lieu: "", date: "", choix1: "", choix2: "", choix3: "" });
+    setNotice("Candidat ajouté à la démonstration. La génération définitive du matricule sera verrouillée après validation de sa composition.");
+  };
+  const sortedCandidates = useMemo(() => [...candidates].sort((a,b) => [a.nom,a.postnom,a.prenom].join(" ").localeCompare([b.nom,b.postnom,b.prenom].join(" "), "fr")), [candidates]);
 
   return (
     <div className="app-shell">
       <aside className={menuOpen ? "sidebar open" : "sidebar"}>
-        <div className="brand">
-          <div className="brand-mark"><GraduationCap size={25} /></div>
-          <div><strong>TENASOSP</strong><span>MANAGEMENT</span></div>
-        </div>
+        <div className="brand"><div className="brand-mark"><GraduationCap size={25} /></div><div><strong>TENASOSP</strong><span>MANAGEMENT</span></div></div>
         <div className="side-caption">MENU PRINCIPAL</div>
-        <nav>
-          {navigation.map(({ label, icon: Icon }) => (
-            <button key={label} className={active === label ? "nav-item active" : "nav-item"}
-              onClick={() => { setActive(label); setMenuOpen(false); }}>
-              <Icon size={19} /><span>{label}</span>
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <button className="nav-item"><Settings size={19}/><span>Paramètres</span></button>
-          <div className="secure-note"><ShieldCheck size={17}/><span>Accès sécurisé<br/>Gestion par rôles</span></div>
-        </div>
+        <nav>{navigation.map(({ label, icon: Icon }) => <button key={label} className={active === label ? "nav-item active" : "nav-item"} onClick={() => nav(label)}><Icon size={19}/><span>{label}</span></button>)}</nav>
+        <div className="sidebar-bottom"><button className="nav-item" onClick={() => nav("Paramètres")}><Settings size={19}/><span>Paramètres</span></button><div className="secure-note"><ShieldCheck size={17}/><span>Accès sécurisé<br/>Gestion par rôles</span></div></div>
       </aside>
-
       <main className="main-area">
-        <header className="topbar">
-          <button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)}><Menu /></button>
-          <div className="breadcrumb">TENASOSP <span>/</span> {active}</div>
-          <div className="top-actions">
-            <button className="icon-button" aria-label="Notifications"><Bell size={19}/><i /></button>
-            <div className="profile"><div className="avatar">AP</div><div className="profile-text"><b>Administrateur</b><span>Pool pédagogique</span></div><ChevronDown size={16}/></div>
-          </div>
-        </header>
-
+        <header className="topbar"><button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)}><Menu/></button><div className="breadcrumb">TENASOSP <span>/</span> {active}</div><div className="top-actions"><button className="icon-button" aria-label="Notifications"><Bell size={19}/><i/></button><div className="profile"><div className="avatar">AD</div><div className="profile-text"><b>Administrateur</b><span>Pool pédagogique</span></div><ChevronDown size={16}/></div></div></header>
         <section className="content">
-          <div className="welcome-row">
-            <div><p className="eyebrow">ESPACE D'ADMINISTRATION</p><h1>{active}</h1><p className="subtitle">Plateforme intégrée de gestion de l'examen national TENASOSP.</p></div>
-            <div className="session-chip"><CalendarDays size={16}/> Session d'examen <b>2026–2027</b></div>
-          </div>
-
-          <div className="notice"><ShieldCheck size={20}/><div><b>Bienvenue sur TENASOSP MANAGEMENT</b><span>La plateforme centralisera les opérations des établissements, des centres et des équipes d'examen.</span></div></div>
-
-          <div className="section-heading"><div><h2>Vue d'ensemble</h2><p>Les indicateurs seront alimentés après la connexion de la base de données.</p></div><button className="filter-button"><CalendarDays size={16}/> Session actuelle</button></div>
-
-          <div className="stats-grid">
-            <Stat icon={School} label="Établissements" value="—" detail="En attente de données"/>
-            <Stat icon={Users} label="Candidats inscrits" value="—" detail="Listes à enregistrer"/>
-            <Stat icon={Building2} label="Centres d'examen" value="—" detail="Centres à configurer"/>
-            <Stat icon={UserCog} label="Agents affectés" value="—" detail="Affectations à réaliser"/>
-          </div>
-
-          <div className="lower-grid">
-            <div className="panel"><div className="panel-title"><div><h3>Accès rapides</h3><p>Principales opérations de l'administration</p></div></div>
-              <div className="quick-grid">
-                <Quick icon={School} title="Ajouter un établissement" text="Enregistrer une école"/>
-                <Quick icon={Users} title="Gérer les candidats" text="Consulter les listes nominales"/>
-                <Quick icon={Building2} title="Créer un centre" text="Configurer les centres"/>
-                <Quick icon={ClipboardList} title="Affecter les agents" text="Organiser les équipes"/>
-              </div>
-            </div>
-            <div className="panel activity"><div className="panel-title"><div><h3>Activités récentes</h3><p>Suivi des opérations</p></div></div>
-              <div className="empty-state"><div className="empty-icon"><Search size={22}/></div><b>Aucune activité enregistrée</b><span>Les opérations apparaîtront ici après activation des modules.</span></div>
-            </div>
-          </div>
+          <div className="welcome-row"><div><p className="eyebrow">ESPACE D'ADMINISTRATION</p><h1>{active}</h1><p className="subtitle">Plateforme intégrée de gestion de l'examen national TENASOSP.</p></div><div className="session-chip"><CalendarDays size={16}/> Session d'examen <b>2026–2027</b></div></div>
+          <div className="notice"><ShieldCheck size={20}/><div><b>État du projet</b><span>{notice}</span></div></div>
+          {active === "Tableau de bord" && <Dashboard centres={centres.length} candidates={candidates.length} onNav={nav}/>}
+          {active === "Centres d'examen" && <section className="panel module-panel"><div className="panel-title"><div><h3>Centres d'examen</h3><p>Province, pool, code du centre, implantation, école hôte et localisation.</p></div><button className="primary-button" onClick={() => setShowCentreForm(!showCentreForm)}><Plus size={16}/> Nouveau centre</button></div>
+            {showCentreForm && <form className="form-grid" onSubmit={addCentre}>{[["province","Province"],["codeProvince","Code province"],["pool","Code pool"],["nom","Nom du centre"],["code","Code centre"],["implantation","Implantation"],["hote","École hôte"],["location","Location"]].map(([key,label])=><label key={key}>{label}<input required value={centreForm[key]} onChange={e=>setCentreForm({...centreForm,[key]:e.target.value})}/></label>)}<button className="primary-button" type="submit">Enregistrer le centre</button></form>}
+            <DataTable headers={["Province / code","Pool","Nom du centre","Code","Implantation","École hôte","Location"]} rows={centres.map(c=>[c.province+" / "+c.codeProvince,c.pool,c.nom,c.code,c.implantation,c.hote,c.location])}/>
+          </section>}
+          {active === "Listes nominales" && <section className="panel module-panel"><div className="panel-title"><div><h3>Liste nominale des candidats</h3><p>Inscription, classement alphabétique et transmission à l'administrateur.</p></div><div className="button-row"><button className="secondary-button"><Upload size={16}/> Importer Excel</button><button className="secondary-button"><Download size={16}/> Exporter Excel</button><button className="secondary-button" onClick={()=>window.print()}><Printer size={16}/> Imprimer</button></div></div>
+            <form className="form-grid" onSubmit={addCandidate}>{[["nom","Nom"],["postnom","Post-nom"],["prenom","Prénom"],["age","Âge"],["lieu","Lieu de naissance"],["date","Date de naissance"]].map(([key,label])=><label key={key}>{label}<input required type={key==="date"?"date":"text"} value={candidate[key]} onChange={e=>setCandidate({...candidate,[key]:e.target.value})}/></label>)}<label>Sexe<select value={candidate.sexe} onChange={e=>setCandidate({...candidate,sexe:e.target.value})}><option>F</option><option>G</option></select></label><label>Matricule<input value={candidate.matricule} placeholder="Attribué automatiquement après validation" onChange={e=>setCandidate({...candidate,matricule:e.target.value})}/></label><label>1er choix<input required value={candidate.choix1} onChange={e=>setCandidate({...candidate,choix1:e.target.value})}/></label><label>2e choix<input required value={candidate.choix2} onChange={e=>setCandidate({...candidate,choix2:e.target.value})}/></label><label>3e choix<input required value={candidate.choix3} onChange={e=>setCandidate({...candidate,choix3:e.target.value})}/></label><button className="primary-button" type="submit"><Plus size={16}/> Ajouter à la liste</button></form>
+            <div className="table-tools"><span>{sortedCandidates.length} candidat(s) dans cette démonstration</span><button className="secondary-button"><Send size={15}/> Envoyer à l'administrateur</button></div>
+            <DataTable headers={["Nº","Matricule","Nom","Post-nom","Prénom","Sexe","Âge","Lieu naissance","Date naissance","Choix 1 / 2 / 3"]} rows={sortedCandidates.map((c,i)=>[i+1,c.matricule,c.nom,c.postnom,c.prenom,c.sexe,c.age,c.lieu,c.date,[c.choix1,c.choix2,c.choix3].join(" / ")])}/>
+          </section>}
+          {active === "Établissements" && <Placeholder title="Gestion des établissements" description="Créer les établissements, attribuer les identifiants et mots de passe, les rattacher à un centre et recevoir leurs listes nominales." fields={["Nom de l'établissement","Code établissement","Commune","Centre d'examen","Responsable"]}/>}
+          {active === "Provinces & pools" && <Placeholder title="Référentiel géographique" description="Configurer les provinces et les pools, avec leurs codes officiels utilisés dans la matriculation." fields={["Province","Code province","Pool","Code pool"]}/>}
+          {active === "Affectations" && <Placeholder title="Affectation des membres par centre" description="Affecter chefs de centre, secrétaires, surveillants et autres agents à un centre d'examen." fields={["Code centre","Nom du centre","Agent","Sexe","Province","Fonction"]}/>}
+          {active === "Personnel" && <Placeholder title="Gestion du personnel" description="Enregistrer les membres du personnel et leurs fonctions pour préparer les affectations." fields={["Nom","Post-nom","Prénom","Sexe","Province","Fonction"]}/>}
+          {active === "Publication & palmarès" && <Placeholder title="Publication des résultats" description="Publier le palmarès avec le matricule d'origine inchangé, le pourcentage et les trois choix du candidat." fields={["Matricule","Nom complet","Sexe","Pourcentage","Lieu de naissance","Date de naissance","1er choix","2e choix","3e choix"]}/>}
+          {active === "Statistiques" && <Placeholder title="Statistiques automatiques par établissement" description="Calculer inscrits, participants, réussites avant/après délibération, échecs et absents, séparément pour les garçons et les filles." fields={["RG","Établissement","Inscrits G/F","Participants G/F","Réussis avant délibération G/F","Réussis après délibération G/F","Échecs G/F","Absents G/F"]}/>}
+          {active === "Paramètres" && <Placeholder title="Paramètres" description="Configuration de la session, des règles de matriculation, des rôles et des modèles de documents." fields={["Session d'examen","Règle de matriculation","Règles de validation"]}/>}
           <footer>© 2026 TENASOSP MANAGEMENT <span>Plateforme de gestion des examens</span></footer>
         </section>
       </main>
@@ -89,10 +87,17 @@ function App() {
   );
 }
 
-function Stat({ icon: Icon, label, value, detail }) {
-  return <div className="stat-card"><div className="stat-top"><span>{label}</span><div className="stat-icon"><Icon size={20}/></div></div><strong>{value}</strong><small>{detail}</small></div>;
+function Dashboard({centres,candidates,onNav}) {
+  return <><div className="section-heading"><div><h2>Vue d'ensemble</h2><p>Suivi des modules de gestion de la session.</p></div><span className="session-chip">Prototype fonctionnel de l'interface</span></div>
+    <div className="stats-grid"><Stat icon={School} label="Établissements" value="—" detail="À enregistrer"/><Stat icon={Users} label="Candidats saisis" value={candidates} detail="Données de démonstration"/><Stat icon={Building2} label="Centres d'examen" value={centres} detail="Centres configurés localement"/><Stat icon={UserCog} label="Agents affectés" value="—" detail="À affecter"/></div>
+    <div className="panel module-panel"><div className="panel-title"><div><h3>Modules TENASOSP</h3><p>Accédez aux espaces de gestion.</p></div></div><div className="quick-grid">{navigation.slice(1).map(({label,icon:Icon})=><button className="quick-item" key={label} onClick={()=>onNav(label)}><div className="quick-icon"><Icon size={20}/></div><div><b>{label}</b><span>Ouvrir le module</span></div><span className="quick-arrow">›</span></button>)}</div></div>
+  </>;
 }
-function Quick({ icon: Icon, title, text }) {
-  return <button className="quick-item"><div className="quick-icon"><Icon size={20}/></div><div><b>{title}</b><span>{text}</span></div><span className="quick-arrow">›</span></button>;
+function Placeholder({title,description,fields}) {
+  return <section className="panel module-panel"><div className="panel-title"><div><h3>{title}</h3><p>{description}</p></div></div><div className="form-grid">{fields.map(f=><label key={f}>{f}<input placeholder="À configurer"/></label>)}</div><div className="empty-state"><div className="empty-icon"><FileSpreadsheet size={22}/></div><b>Module à connecter à la base de données</b><span>La structure de cet écran est préparée. Les enregistrements, droits d'accès et calculs seront activés lors de l'intégration Supabase.</span></div></section>;
 }
+function DataTable({headers,rows}) {
+  return <div className="table-wrap"><table><thead><tr>{headers.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{rows.length ? rows.map((r,i)=><tr key={i}>{r.map((v,j)=><td key={j}>{v || "—"}</td>)}</tr>) : <tr><td colSpan={headers.length} className="table-empty">Aucune donnée enregistrée pour le moment.</td></tr>}</tbody></table></div>;
+}
+function Stat({icon:Icon,label,value,detail}) { return <div className="stat-card"><div className="stat-top"><span>{label}</span><div className="stat-icon"><Icon size={20}/></div></div><strong>{value}</strong><small>{detail}</small></div>; }
 export default App;
