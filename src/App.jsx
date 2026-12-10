@@ -12,9 +12,9 @@ const navigation = [
   { label: "Établissements", icon: School },
   { label: "Centres d'examen", icon: Building2 },
   { label: "Listes nominales", icon: Users },
+  { label: "Palmarès de l'année", icon: FileCheck2 },
   { label: "Palmarès reçu", icon: FileCheck2 },
   { label: "Affectations", icon: ClipboardList },
-  { label: "Personnel", icon: UserCog },
   { label: "Publication & palmarès", icon: FileCheck2 },
   { label: "Statistiques", icon: BarChart3 }
 ];
@@ -50,6 +50,7 @@ function App() {
   const [palmares, setPalmares] = useState([]);
   const [publicationDrafts, setPublicationDrafts] = useState([]);
   const [publicationCentre, setPublicationCentre] = useState("");
+  const [palmaresAnneeCentre, setPalmaresAnneeCentre] = useState("");
   const [publicationEtablissement, setPublicationEtablissement] = useState("");
   const [affectationCode, setAffectationCode] = useState("");
   const [affectations, setAffectations] = useState([]);
@@ -99,8 +100,8 @@ function App() {
     const w=window.open("","_blank"); if(!w){setNotice("Autorisez les fenêtres pop-up pour imprimer cette liste.");return;} w.document.write(html);w.document.close();w.focus();setTimeout(()=>w.print(),700);
   };
   const printCentrePalmares = () => {
-    const centre = centres.find(x => x.nom === publicationCentre) || {};
-    const rows = palmares.filter(p => p.centre === publicationCentre);
+    const centre = centres.find(x => x.nom === centreNom) || {};
+    const rows = palmares.filter(p => p.centre === centreNom);
     if (!rows.length) { setNotice("Aucun résultat publié pour ce centre."); return; }
     const esc = v => String(v ?? "").replace(/[&<>"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
     const names = [...new Set(rows.map(p => p.etablissement))].sort((a,b)=>a.localeCompare(b,"fr"));
@@ -112,7 +113,7 @@ function App() {
     }).join("");
     const w = window.open("", "_blank");
     if (!w) { setNotice("Autorisez les fenêtres pop-up pour imprimer le palmarès."); return; }
-    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Palmarès - '+esc(publicationCentre)+'</title><style>'+officialPrintCss("landscape")+'</style></head><body>'+pages+'</body></html>');
+    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Palmarès - '+esc(centreNom)+'</title><style>'+officialPrintCss("landscape")+'</style></head><body>'+pages+'</body></html>');
     w.document.close();
     w.focus();
     setTimeout(()=>w.print(),700);
@@ -164,7 +165,9 @@ function App() {
     const html='<!doctype html><html><head><meta charset="utf-8"><title>'+title+'</title><style>@page{size:A4 portrait;margin:15mm}*{box-sizing:border-box}body{font-family:"Times New Roman",serif;color:#111;font-size:12px;margin:0}.head{display:flex;justify-content:space-between;align-items:flex-start;height:115px}.rep{font-size:25px;font-weight:bold;text-align:center;width:42%;line-height:1.15}.rep small{display:block;font-size:11px;font-weight:normal;margin-top:15px}.ig{text-align:center;font-weight:bold;font-size:13px}.title{text-align:center;font-weight:bold;font-size:17px;margin:8px 0 22px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #222;padding:6px 5px}th{text-align:center;font-weight:bold}td{vertical-align:middle}.sign-date{text-align:right;margin-top:35px}.committee{text-align:center;font-weight:bold;margin:35px 0 65px}.sign{display:flex;justify-content:space-between;margin-top:40px;text-align:center;font-weight:bold}.sign div{width:40%}.sign span{display:block;margin-top:45px;text-decoration:underline}@media print{tr{break-inside:avoid}}</style></head><body><div class="head"><div class="rep">République<br>Démocratique du<br>Congo<small>Ministère de l’Éducation nationale et nouvelle Citoyenneté</small></div><div class="ig">INSPECTION GENERALE<br>TENASOSP 2026</div></div><div class="title">'+title+'</div><table><thead><tr><th>N°</th><th>CODE CENTRE</th><th>NOM DU CENTRE</th><th>'+(fonction==="Surveillant"?"SURVEILLANTS":fonction==="Conseiller"?"INTERVENANTS":fonction==="Chef"?"CHEF DE CENTRE":"SECRETAIRE")+'</th><th>SEXE</th><th>PROVENANCE</th></tr></thead><tbody>'+body+'</tbody></table><div class="sign-date">Fait à Kinshasa le, ……./……..2026</div><div class="committee">POUR LE COMITE SOUS PROVINCIAL DE TENASOSP 2026</div><div class="sign"><div>L’Inspool MALUKU 4<span>KIFUTI Benjamin<br>Vice – Président</span></div><div>Le Sous – Proved MALUKU 4<span>MANSO Eau Benite</span></div></div></body></html>';
     const w=window.open("","_blank"); if(!w){setNotice("Autorisez les fenêtres pop-up pour imprimer.");return;} w.document.write(html);w.document.close();w.focus();setTimeout(()=>w.print(),700);
   };
-  const visibleNavigation = sessionUser?.role === "chef" ? navigation.filter(x => ["Listes nominales", "Palmarès reçu"].includes(x.label)) : navigation;
+  const visibleNavigation = sessionUser?.role === "chef"
+    ? navigation.filter(x => ["Listes nominales", "Palmarès reçu"].includes(x.label))
+    : navigation.filter(x => x.label !== "Palmarès reçu");
 
   if (!sessionUser) return <div style={{minHeight:"100vh",display:"grid",placeItems:"center",padding:20,background:"#f3f6fb"}}><div className="panel" style={{width:"min(100%,460px)",padding:28}}><div className="brand" style={{marginBottom:24}}><div className="brand-mark"><GraduationCap size={25}/></div><div><strong>TENASOSP</strong><span>MANAGEMENT</span></div></div><h2>Connexion</h2><p className="subtitle">Accédez à votre espace selon votre rôle.</p><form className="form-grid" onSubmit={login}><label>E-mail / identifiant<input required type="email" value={loginEmail} onChange={e=>setLoginEmail(e.target.value)} placeholder="Votre adresse e-mail"/></label><label>Mot de passe<input required type="password" value={loginPassword} onChange={e=>setLoginPassword(e.target.value)}/></label><button className="primary-button" type="submit">Se connecter</button></form>{loginError && <p style={{color:"#b42318"}}>{loginError}</p>}<div className="empty-state" style={{marginTop:20}}><b>Comptes de démonstration</b><span>Administrateur : admin@tenasosp.test / Admin123!</span><span>Chef A : chef1@tenasosp.test / Chef123!</span><span>Chef B : chef2@tenasosp.test / Chef123!</span><span>Chef C : chef3@tenasosp.test / Chef123!</span><small>Comptes temporaires de test, non sécurisés pour la production.</small></div></div></div>;
 
@@ -201,7 +204,12 @@ function App() {
               <><button className="secondary-button" onClick={()=>setSelectedReceptionEtablissement("")}>← Retour aux établissements</button><h3 style={{marginTop:18}}>{selectedReceptionEtablissement}</h3><p className="subtitle">Centre : {selectedReceptionCentre}</p><DataTable headers={["Nº","Matricule","Nom","Post-nom","Prénom","Sexe","Âge","Lieu naissance","Date naissance"]} rows={candidates.filter(x=>(x.centre||"Centre non affecté")===selectedReceptionCentre && x.etablissement===selectedReceptionEtablissement).sort((a,b)=>[a.nom,a.postnom,a.prenom].join(" ").localeCompare([b.nom,b.postnom,b.prenom].join(" "),"fr")).map((x,i)=>[i+1,x.matricule,x.nom,x.postnom,x.prenom,x.sexe,x.age,x.lieu,x.date])}/></>}
             </>}
           </section>}
-          {active === "Palmarès reçu" && <section className="panel module-panel"><div className="panel-title"><div><h3>Palmarès reçu</h3><p>Résultats publiés par l’administrateur pour votre établissement.</p></div><button className="secondary-button" onClick={()=>printPalmaresEtablissement(palmares.filter(p=>p.etablissement===sessionUser.establishment),sessionUser.establishment)}><Printer size={16}/> Imprimer</button></div><DataTable headers={["Matricule","Nom complet","Sexe","Pourcentage","1er choix","2e choix","3e choix"]} rows={palmares.filter(p=>p.etablissement===sessionUser.establishment).map(p=>[p.matricule,[p.nom,p.postnom,p.prenom].join(" "),p.sexe,p.pourcentage,p.choix1,p.choix2,p.choix3])}/></section>}
+          {active === "Palmarès de l'année" && sessionUser.role === "admin" && <section className="panel module-panel">
+            <div className="panel-title"><div><h3>Palmarès de l'année</h3><p>Consultez les résultats publiés pour tous les centres de la session. Sélectionnez un centre pour regrouper et imprimer ses palmarès.</p></div></div>
+            {!palmaresAnneeCentre ? <div className="quick-grid">{[...new Set([...centres.map(c=>c.nom),...palmares.map(p=>p.centre).filter(Boolean)])].map(nom=><button className="quick-item" key={nom} onClick={()=>setPalmaresAnneeCentre(nom)}><div className="quick-icon"><Building2 size={20}/></div><div><b>{nom}</b><span>{palmares.filter(p=>p.centre===nom).length} résultat(s) publié(s)</span></div><span className="quick-arrow">›</span></button>)}</div> :
+            <><div className="button-row"><button className="secondary-button" onClick={()=>setPalmaresAnneeCentre("")}>← Retour aux centres</button><button className="primary-button" onClick={()=>printCentrePalmares(palmaresAnneeCentre)} disabled={!palmares.some(p=>p.centre===palmaresAnneeCentre)}><Printer size={16}/> Imprimer tous les palmarès de ce centre</button></div><h3 style={{marginTop:18}}>Centre : {palmaresAnneeCentre}</h3><DataTable headers={["Établissement","Matricule","Nom complet","Sexe","Pourcentage","1er choix","2e choix","3e choix"]} rows={palmares.filter(p=>p.centre===palmaresAnneeCentre).sort((a,b)=>a.etablissement.localeCompare(b.etablissement,"fr") || [a.nom,a.postnom,a.prenom].join(" ").localeCompare([b.nom,b.postnom,b.prenom].join(" "),"fr")).map(p=>[p.etablissement,p.matricule,[p.nom,p.postnom,p.prenom].join(" "),p.sexe,p.pourcentage,p.choix1,p.choix2,p.choix3])}/></>}
+          </section>}
+                    {active === "Palmarès reçu" && <section className="panel module-panel"><div className="panel-title"><div><h3>Palmarès reçu</h3><p>Résultats publiés par l’administrateur pour votre établissement.</p></div><button className="secondary-button" onClick={()=>printPalmaresEtablissement(palmares.filter(p=>p.etablissement===sessionUser.establishment),sessionUser.establishment)}><Printer size={16}/> Imprimer</button></div><DataTable headers={["Matricule","Nom complet","Sexe","Pourcentage","1er choix","2e choix","3e choix"]} rows={palmares.filter(p=>p.etablissement===sessionUser.establishment).map(p=>[p.matricule,[p.nom,p.postnom,p.prenom].join(" "),p.sexe,p.pourcentage,p.choix1,p.choix2,p.choix3])}/></section>}
           {active === "Établissements" && <section className="panel module-panel">
             <div className="panel-title"><div><h3>Création des établissements</h3><p>Créez une école puis rattachez-la obligatoirement à un centre déjà créé. La commune est reprise automatiquement du centre.</p></div></div>
             <form className="form-grid" onSubmit={e=>{
