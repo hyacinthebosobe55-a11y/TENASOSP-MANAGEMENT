@@ -10,6 +10,7 @@ const navigation = [
   { label: "Tableau de bord", icon: LayoutDashboard },
   { label: "Provinces & pools", icon: MapPin },
   { label: "Établissements", icon: School },
+  { label: "Comptes des chefs", icon: UserCog },
   { label: "Centres d'examen", icon: Building2 },
   { label: "Listes nominales", icon: Users },
   { label: "Palmarès de l'année", icon: FileCheck2 },
@@ -236,6 +237,8 @@ function App() {
             </form>
             <div className="table-tools"><b>{etablissements.length} établissement(s) enregistré(s)</b><span>Les effectifs F/G sont calculés à partir des candidats inscrits dans les listes nominales.</span></div>
             <DataTable headers={["Option","N° ord.","Code établissement","Établissement","Matricule établissement","R.G","Code R.G","Commune","Centre","Effectifs","F","G","Obs."]} rows={etablissements.map(x=>{const cs=candidates.filter(k=>k.etablissement===x.nom);const f=cs.filter(k=>(k.sexe||"").toUpperCase()==="F").length;const g=cs.filter(k=>["M","G"].includes((k.sexe||"").toUpperCase())).length;return [x.option,x.ordre,x.codeEtablissement,x.nom,x.matricule,x.regime,x.codeRegime,x.commune,x.centre,cs.length,f,g,x.observations];})}/>
+          </section>}
+          {active === "Comptes des chefs" && <section className="panel module-panel">
             <div className="panel-title" style={{marginTop:30}}><div><h3>Création des comptes des chefs d'établissement</h3><p>Cette opération est indépendante de l'enregistrement de l'établissement. Sélectionnez une école déjà enregistrée.</p></div></div>
             <form className="form-grid" onSubmit={e=>{
               e.preventDefault();
@@ -254,6 +257,7 @@ function App() {
               <button className="primary-button" type="submit" disabled={!etablissements.length}><Plus size={16}/> Créer le compte du chef</button>
             </form>
             <DataTable headers={["Établissement","Chef","E-mail","Identifiant"]} rows={comptesChefs.map(x=>[x.etablissement,x.chef,x.email,x.identifiant])}/>
+
           </section>}
           {active === "Provinces & pools" && <Placeholder title="Référentiel géographique" description="Configurer les provinces et les pools, avec leurs codes officiels utilisés dans la matriculation." fields={["Province","Code province","Pool","Code pool"]}/>}
           {active === "Affectations" && <section className="panel module-panel">
