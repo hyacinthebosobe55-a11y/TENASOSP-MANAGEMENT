@@ -12,6 +12,7 @@ const navigation = [
   { label: "Établissements", icon: School },
   { label: "Centres d'examen", icon: Building2 },
   { label: "Listes nominales", icon: Users },
+  { label: "Palmarès reçu", icon: FileCheck2 },
   { label: "Affectations", icon: ClipboardList },
   { label: "Personnel", icon: UserCog },
   { label: "Publication & palmarès", icon: FileCheck2 },
@@ -70,10 +71,11 @@ function App() {
     e.preventDefault();
     const found = demoAccounts.find(a => a.email.toLowerCase() === loginEmail.trim().toLowerCase() && a.password === loginPassword);
     if (!found) { setLoginError("Identifiant ou mot de passe incorrect."); return; }
-    setSessionUser(found); setLoginError(""); setActive("Tableau de bord");
+    setSessionUser(found); setLoginError(""); setActive(found.role === "admin" ? "Tableau de bord" : "Listes nominales");
     setNotice(found.role === "admin" ? "Connecté à l’espace administrateur." : "Connecté à l’espace de " + found.establishment + ".");
   };
   const logout = () => { setSessionUser(null); setLoginEmail(""); setLoginPassword(""); setActive("Tableau de bord"); setNotice("Vous êtes déconnecté."); };
+  const visibleNavigation = sessionUser?.role === "chef" ? navigation.filter(x => ["Listes nominales", "Palmarès reçu"].includes(x.label)) : navigation;
 
   if (!sessionUser) return <div style={{minHeight:"100vh",display:"grid",placeItems:"center",padding:20,background:"#f3f6fb"}}><div className="panel" style={{width:"min(100%,460px)",padding:28}}><div className="brand" style={{marginBottom:24}}><div className="brand-mark"><GraduationCap size={25}/></div><div><strong>TENASOSP</strong><span>MANAGEMENT</span></div></div><h2>Connexion</h2><p className="subtitle">Accédez à votre espace selon votre rôle.</p><form className="form-grid" onSubmit={login}><label>E-mail / identifiant<input required type="email" value={loginEmail} onChange={e=>setLoginEmail(e.target.value)} placeholder="Votre adresse e-mail"/></label><label>Mot de passe<input required type="password" value={loginPassword} onChange={e=>setLoginPassword(e.target.value)}/></label><button className="primary-button" type="submit">Se connecter</button></form>{loginError && <p style={{color:"#b42318"}}>{loginError}</p>}<div className="empty-state" style={{marginTop:20}}><b>Comptes de démonstration</b><span>Administrateur : admin@tenasosp.test / Admin123!</span><span>Chef A : chef1@tenasosp.test / Chef123!</span><span>Chef B : chef2@tenasosp.test / Chef123!</span><span>Chef C : chef3@tenasosp.test / Chef123!</span><small>Comptes temporaires de test, non sécurisés pour la production.</small></div></div></div>;
 
@@ -82,7 +84,7 @@ function App() {
       <aside className={menuOpen ? "sidebar open" : "sidebar"}>
         <div className="brand"><div className="brand-mark"><GraduationCap size={25} /></div><div><strong>TENASOSP</strong><span>MANAGEMENT</span></div></div>
         <div className="side-caption">MENU PRINCIPAL</div>
-        <nav>{navigation.map(({ label, icon: Icon }) => <button key={label} className={active === label ? "nav-item active" : "nav-item"} onClick={() => nav(label)}><Icon size={19}/><span>{label}</span></button>)}</nav>
+        <nav>{visibleNavigation.map(({ label, icon: Icon }) => <button key={label} className={active === label ? "nav-item active" : "nav-item"} onClick={() => nav(label)}><Icon size={19}/><span>{label}</span></button>)}</nav>
         <div className="sidebar-bottom"><button className="nav-item" onClick={() => nav("Paramètres")}><Settings size={19}/><span>Paramètres</span></button><div className="secure-note"><ShieldCheck size={17}/><span>Accès sécurisé<br/>Gestion par rôles</span></div></div>
       </aside>
       <main className="main-area">
@@ -106,6 +108,7 @@ function App() {
               <DataTable headers={["Établissement d'origine","Nº","Matricule","Nom","Post-nom","Prénom","Sexe","Âge","Lieu naissance","Date naissance"]} rows={[...candidates].sort((a,b)=>a.etablissement.localeCompare(b.etablissement,"fr") || [a.nom,a.postnom,a.prenom].join(" ").localeCompare([b.nom,b.postnom,b.prenom].join(" "),"fr")).map((c,i)=>[c.etablissement,i+1,c.matricule,c.nom,c.postnom,c.prenom,c.sexe,c.age,c.lieu,c.date])}/>
             </>}
           </section>}
+          {active === "Palmarès reçu" && <section className="panel module-panel"><div className="panel-title"><div><h3>Palmarès reçu</h3><p>Résultats publiés par l’administrateur pour votre établissement.</p></div><button className="secondary-button" onClick={()=>window.print()}><Printer size={16}/> Imprimer</button></div><DataTable headers={["Matricule","Nom complet","Sexe","Pourcentage","1er choix","2e choix","3e choix"]} rows={palmares.filter(p=>p.etablissement===sessionUser.establishment).map(p=>[p.matricule,[p.nom,p.postnom,p.prenom].join(" "),p.sexe,p.pourcentage,p.choix1,p.choix2,p.choix3])}/></section>}
           {active === "Établissements" && <section className="panel module-panel"><div className="panel-title"><div><h3>Gestion des établissements</h3><p>L'administrateur crée les établissements, les rattache à un centre existant et crée le compte du chef d'établissement.</p></div></div>
             <form className="form-grid" onSubmit={e=>{e.preventDefault();setEtablissements([...etablissements,{...etabForm}]);setEtabForm({nom:"",matricule:"",regime:"",codeRegime:"",commune:"",centre:"",chef:"",email:"",identifiant:"",motDePasse:""});setNotice("Établissement et compte du chef ajoutés à cette démonstration. La création réelle des comptes sera activée avec Supabase.");}}>
               <label>Nom de l'établissement<input required value={etabForm.nom} onChange={e=>setEtabForm({...etabForm,nom:e.target.value})}/></label>
@@ -135,7 +138,7 @@ function App() {
           </section>}
           {active === "Personnel" && <Placeholder title="Gestion du personnel" description="Enregistrer les membres du personnel et leurs fonctions pour préparer les affectations." fields={["Nom","Post-nom","Prénom","Sexe","Province","Fonction"]}/>}
           {active === "Publication & palmarès" && <section className="panel module-panel"><div className="panel-title"><div><h3>Publication & palmarès</h3><p>Commencez à saisir le nom : les données du candidat sont reprises de la liste nominale.</p></div></div>
-            <form className="form-grid" onSubmit={e=>{e.preventDefault();setPalmares([...palmares,{...publication}]);setPublication({recherche:"",matricule:"",nom:"",postnom:"",prenom:"",sexe:"",age:"",lieu:"",date:"",pourcentage:"",choix1:"",choix2:"",choix3:""});setNotice("Résultat ajouté au palmarès de démonstration. Le matricule d'origine est conservé.");}}>
+            <form className="form-grid" onSubmit={e=>{e.preventDefault();setPalmares([...palmares,{...publication,etablissement:candidates.find(x=>x.matricule===publication.matricule)?.etablissement || "",centre:candidates.find(x=>x.matricule===publication.matricule)?.centre || ""}]);setPublication({recherche:"",matricule:"",nom:"",postnom:"",prenom:"",sexe:"",age:"",lieu:"",date:"",pourcentage:"",choix1:"",choix2:"",choix3:""});setNotice("Résultat ajouté au palmarès de démonstration. Le matricule d'origine est conservé.");}}>
               <label>Rechercher le candidat par nom<input list="candidats-nom" required value={publication.recherche} onChange={e=>{const v=e.target.value;const c=candidates.find(x=>(x.nom+" "+x.postnom+" "+x.prenom).toLowerCase()===v.toLowerCase() || x.nom.toLowerCase()===v.toLowerCase());setPublication(p=>({...p,recherche:v,...(c?{matricule:c.matricule,nom:c.nom,postnom:c.postnom,prenom:c.prenom,sexe:c.sexe,age:c.age,lieu:c.lieu,date:c.date}:{matricule:"",nom:"",postnom:"",prenom:"",sexe:"",age:"",lieu:"",date:""})}));}}/><datalist id="candidats-nom">{candidates.map((c,i)=><option key={i} value={[c.nom,c.postnom,c.prenom].filter(Boolean).join(" ")}/>)}</datalist></label>
               <label>Matricule<input readOnly value={publication.matricule}/></label><label>Nom<input readOnly value={publication.nom}/></label><label>Post-nom<input readOnly value={publication.postnom}/></label><label>Prénom<input readOnly value={publication.prenom}/></label><label>Sexe<input readOnly value={publication.sexe}/></label><label>Âge<input readOnly value={publication.age}/></label><label>Lieu de naissance<input readOnly value={publication.lieu}/></label><label>Date de naissance<input readOnly value={publication.date}/></label>
               <label>Pourcentage (%)<input required type="number" min="0" max="100" step="0.01" value={publication.pourcentage} onChange={e=>setPublication({...publication,pourcentage:e.target.value})}/></label>
