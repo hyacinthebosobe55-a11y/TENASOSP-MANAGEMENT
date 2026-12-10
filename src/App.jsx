@@ -59,7 +59,7 @@ function App() {
   const [statCentre, setStatCentre] = useState("");
   const [statEtablissement, setStatEtablissement] = useState("");
   const [affectationForm, setAffectationForm] = useState({ centre:"", fonction:"Surveillant", nom:"", sexe:"M", provenance:"POOL SECONDAIRE" });
-  const [etabForm, setEtabForm] = useState({ option:"CTEB", ordre:"", codeEtablissement:"", nom:"", matricule:"", regime:"", codeRegime:"", commune:"", centre:"", observations:"" });
+  const [etabForm, setEtabForm] = useState({ option:"CTEB", ordre:"", codeEtablissement:"", nom:"", matricule:"", regime:"", codeRegime:"", commune:"", centre:"", chef:"", emailChef:"", observations:"" });
   const [compteChefForm, setCompteChefForm] = useState({ etablissement:"", chef:"", email:"", identifiant:"", motDePasse:"" });
   const [comptesChefs, setComptesChefs] = useState([]);
   const [notice, setNotice] = useState("Bienvenue sur TENASOSP MANAGEMENT. Les modules de gestion sont en cours de mise en place.");
@@ -220,7 +220,7 @@ function App() {
               if(!centres.some(c=>c.nom===etabForm.centre)){setNotice("Veuillez d'abord créer et sélectionner un centre.");return;}
               if(etablissements.some(x=>x.nom.trim().toLowerCase()===etabForm.nom.trim().toLowerCase())){setNotice("Cet établissement existe déjà.");return;}
               setEtablissements([...etablissements,{...etabForm,commune:(centres.find(c=>c.nom===etabForm.centre)||{}).commune||""}]);
-              setEtabForm({option:"CTEB",ordre:"",codeEtablissement:"",nom:"",matricule:"",regime:"",codeRegime:"",commune:"",centre:"",observations:""});
+              setEtabForm({option:"CTEB",ordre:"",codeEtablissement:"",nom:"",matricule:"",regime:"",codeRegime:"",commune:"",centre:"",chef:"",emailChef:"",observations:""});
               setNotice("Établissement enregistré. Vous pouvez maintenant créer séparément le compte de son chef.");
             }}>
               <label>Centre d'examen<select required value={etabForm.centre} onChange={e=>{const centre=centres.find(c=>c.nom===e.target.value);setEtabForm({...etabForm,centre:e.target.value,commune:centre?.commune||""});}}><option value="">Choisir un centre déjà créé</option>{centres.map((c,i)=><option key={i} value={c.nom}>{c.nom} — {c.code}</option>)}</select></label>
@@ -232,11 +232,13 @@ function App() {
               <label>Matricule de l'établissement<input required value={etabForm.matricule} onChange={e=>setEtabForm({...etabForm,matricule:e.target.value})} placeholder="Matricule officiel"/></label>
               <label>Régime de gestion (R.G)<input required value={etabForm.regime} onChange={e=>setEtabForm({...etabForm,regime:e.target.value})}/></label>
               <label>Code du régime de gestion<input required value={etabForm.codeRegime} onChange={e=>setEtabForm({...etabForm,codeRegime:e.target.value})}/></label>
+              <label>Nom du chef d’établissement<input required value={etabForm.chef} onChange={e=>setEtabForm({...etabForm,chef:e.target.value})} placeholder="NOM POST-NOM PRÉNOM"/></label>
+              <label>E-mail du chef d’établissement<input required type="email" value={etabForm.emailChef} onChange={e=>setEtabForm({...etabForm,emailChef:e.target.value})} placeholder="chef@exemple.com"/></label>
               <label>Observations<input value={etabForm.observations} onChange={e=>setEtabForm({...etabForm,observations:e.target.value})}/></label>
               <button className="primary-button" type="submit"><Plus size={16}/> Enregistrer l'établissement</button>
             </form>
             <div className="table-tools"><b>{etablissements.length} établissement(s) enregistré(s)</b><span>Les effectifs F/G sont calculés à partir des candidats inscrits dans les listes nominales.</span></div>
-            <DataTable headers={["Option","N° ord.","Code établissement","Établissement","Matricule établissement","R.G","Code R.G","Commune","Centre","Effectifs","F","G","Obs."]} rows={etablissements.map(x=>{const cs=candidates.filter(k=>k.etablissement===x.nom);const f=cs.filter(k=>(k.sexe||"").toUpperCase()==="F").length;const g=cs.filter(k=>["M","G"].includes((k.sexe||"").toUpperCase())).length;return [x.option,x.ordre,x.codeEtablissement,x.nom,x.matricule,x.regime,x.codeRegime,x.commune,x.centre,cs.length,f,g,x.observations];})}/>
+            <DataTable headers={["Option","N° ord.","Code établissement","Établissement","Matricule établissement","R.G","Code R.G","Chef d’établissement","E-mail du chef","Commune","Centre","Effectifs","F","G","Obs."]} rows={etablissements.map(x=>{const cs=candidates.filter(k=>k.etablissement===x.nom);const f=cs.filter(k=>(k.sexe||"").toUpperCase()==="F").length;const g=cs.filter(k=>["M","G"].includes((k.sexe||"").toUpperCase())).length;return [x.option,x.ordre,x.codeEtablissement,x.nom,x.matricule,x.regime,x.codeRegime,x.chef,x.emailChef,x.commune,x.centre,cs.length,f,g,x.observations];})}/>
           </section>}
           {active === "Comptes des chefs" && <section className="panel module-panel">
             <div className="panel-title" style={{marginTop:30}}><div><h3>Création des comptes des chefs d'établissement</h3><p>Cette opération est indépendante de l'enregistrement de l'établissement. Sélectionnez une école déjà enregistrée.</p></div></div>
@@ -249,9 +251,9 @@ function App() {
               setCompteChefForm({etablissement:"",chef:"",email:"",identifiant:"",motDePasse:""});
               setNotice("Compte du chef créé dans cette démonstration. Il pourra se connecter avec son e-mail et son mot de passe.");
             }}>
-              <label>Établissement<select required value={compteChefForm.etablissement} onChange={e=>setCompteChefForm({...compteChefForm,etablissement:e.target.value})}><option value="">Choisir un établissement enregistré</option>{etablissements.map(x=><option key={x.nom} value={x.nom}>{x.nom}</option>)}</select></label>
-              <label>Nom du chef d'établissement<input required value={compteChefForm.chef} onChange={e=>setCompteChefForm({...compteChefForm,chef:e.target.value})}/></label>
-              <label>E-mail du chef<input required type="email" value={compteChefForm.email} onChange={e=>setCompteChefForm({...compteChefForm,email:e.target.value})}/></label>
+              <label>Établissement<select required value={compteChefForm.etablissement} onChange={e=>{const etab=etablissements.find(x=>x.nom===e.target.value);setCompteChefForm({...compteChefForm,etablissement:e.target.value,chef:etab?.chef||"",email:etab?.emailChef||""});}}><option value="">Choisir un établissement enregistré</option>{etablissements.map(x=><option key={x.nom} value={x.nom}>{x.nom}</option>)}</select></label>
+              <label>Chef d’établissement<input readOnly value={compteChefForm.chef} placeholder="Renseigné dans la fiche de l’établissement"/></label>
+              <label>E-mail du chef<input readOnly type="email" value={compteChefForm.email} placeholder="Renseigné dans la fiche de l’établissement"/></label>
               <label>Identifiant de connexion<input required value={compteChefForm.identifiant} onChange={e=>setCompteChefForm({...compteChefForm,identifiant:e.target.value})}/></label>
               <label>Mot de passe provisoire<input required type="password" minLength="6" value={compteChefForm.motDePasse} onChange={e=>setCompteChefForm({...compteChefForm,motDePasse:e.target.value})}/></label>
               <button className="primary-button" type="submit" disabled={!etablissements.length}><Plus size={16}/> Créer le compte du chef</button>
