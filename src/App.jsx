@@ -52,6 +52,9 @@ function App() {
   const [publicationEtablissement, setPublicationEtablissement] = useState("");
   const [affectationCode, setAffectationCode] = useState("");
   const [affectations, setAffectations] = useState([]);
+  const [statistiques, setStatistiques] = useState({});
+  const [statCentre, setStatCentre] = useState("");
+  const [statEtablissement, setStatEtablissement] = useState("");
   const [affectationForm, setAffectationForm] = useState({ centre:"", fonction:"Surveillant", nom:"", sexe:"M", provenance:"POOL SECONDAIRE" });
   const [etabForm, setEtabForm] = useState({ nom:"", matricule:"", regime:"", codeRegime:"", commune:"", centre:"", chef:"", email:"", identifiant:"", motDePasse:"" });
   const [notice, setNotice] = useState("Bienvenue sur TENASOSP MANAGEMENT. Les modules de gestion sont en cours de mise en place.");
@@ -230,7 +233,34 @@ function App() {
               <h3 style={{marginTop:24}}>Brouillon du palmarès — {publicationEtablissement}</h3><DataTable headers={["Matricule","Nom complet","%","1er choix","2e choix","3e choix"]} rows={publicationDrafts.filter(p=>p.etablissement===publicationEtablissement && p.centre===publicationCentre).map(p=>[p.matricule,[p.nom,p.postnom,p.prenom].join(" "),p.pourcentage,p.choix1,p.choix2,p.choix3])}/>
               <div className="button-row" style={{marginTop:18}}><button className="primary-button" disabled={!publicationDrafts.some(p=>p.etablissement===publicationEtablissement && p.centre===publicationCentre)} onClick={()=>{const batch=publicationDrafts.filter(p=>p.etablissement===publicationEtablissement && p.centre===publicationCentre);setPalmares([...palmares,...batch]);setPublicationDrafts(publicationDrafts.filter(p=>!(p.etablissement===publicationEtablissement && p.centre===publicationCentre)));setNotice("Palmarès publié pour "+publicationEtablissement+". Les résultats sont maintenant disponibles dans Palmarès reçu.");}}>Publier le palmarès de cet établissement</button><button className="secondary-button" onClick={()=>printPalmaresEtablissement(publicationDrafts.filter(p=>p.etablissement===publicationEtablissement && p.centre===publicationCentre),publicationEtablissement)}><Printer size={16}/> Imprimer le brouillon</button></div>
             </>}</section>}
-          {active === "Statistiques" && <Placeholder title="Statistiques automatiques par établissement" description="Calculer inscrits, participants, réussites avant/après délibération, échecs et absents, séparément pour les garçons et les filles." fields={["RG","Établissement","Inscrits G/F","Participants G/F","Réussis avant délibération G/F","Réussis après délibération G/F","Échecs G/F","Absents G/F"]}/>}
+          {active === "Statistiques" && (() => {
+            const centresStats = [...new Set(candidates.map(c => c.centre || "Centre non affecté"))].sort((a,b)=>a.localeCompare(b,"fr"));
+            const source = candidates.filter(c => (!statCentre || (c.centre || "Centre non affecté") === statCentre) && (!statEtablissement || c.etablissement === statEtablissement));
+            const groupes = [...new Set(source.map(c=>c.etablissement))].sort((a,b)=>a.localeCompare(b,"fr"));
+            const getStat = c => statistiques[c.matricule] || {presence: palmares.some(p=>p.matricule===c.matricule) ? "Participant" : "À déterminer", avant:"À déterminer", apres:"À déterminer"};
+            const count = (rows, sexe, field, value) => rows.filter(c=>(c.sexe||"").toUpperCase()===sexe && getStat(c)[field]===value).length;
+            const total = (rows,sexe) => rows.filter(c=>(c.sexe||"").toUpperCase()===sexe).length;
+            const setOne = (c,field,value) => setStatistiques(prev=>({...prev,[c.matricule]:{...getStat(c),[field]:value}}));
+            const summary = groupes.map((nom,i)=>{const rows=source.filter(c=>c.etablissement===nom);const etab=etablissements.find(e=>e.nom===nom)||{};return {n:i+1,rg:etab.regime||"—",nom,rows};});
+            return <section className="panel module-panel">
+              <div className="panel-title"><div><h3>Statistiques – Huitième (CTEB)</h3><p>Les effectifs sont calculés automatiquement à partir des listes nominales. Les résultats avant et après délibération restent séparés.</p></div><button className="secondary-button" onClick={()=>window.print()}><Printer size={16}/> Imprimer</button></div>
+              <div className="form-grid">
+                <label>Centre d'examen<select value={statCentre} onChange={e=>{setStatCentre(e.target.value);setStatEtablissement("");}}><option value="">Tous les centres</option>{centresStats.map(x=><option key={x}>{x}</option>)}</select></label>
+                <label>Établissement<select value={statEtablissement} onChange={e=>setStatEtablissement(e.target.value)}><option value="">Tous les établissements</option>{[...new Set(candidates.filter(c=>!statCentre||(c.centre||"Centre non affecté")===statCentre).map(c=>c.etablissement))].sort((a,b)=>a.localeCompare(b,"fr")).map(x=><option key={x}>{x}</option>)}</select></label>
+              </div>
+              <div style={{overflowX:"auto",marginTop:18}}><table className="data-table"><thead><tr><th>N°</th><th>R.G</th><th>Établissements</th><th>Inscrits F</th><th>Inscrits G</th><th>Participants F</th><th>Participants G</th><th>Réussites avant F</th><th>Réussites avant G</th><th>Réussites après F</th><th>Réussites après G</th><th>Échecs F</th><th>Échecs G</th><th>Absents F</th><th>Absents G</th></tr></thead><tbody>
+              {summary.map(g=><tr key={g.nom}><td>{g.n}</td><td>{g.rg}</td><td>{g.nom}</td><td>{total(g.rows,"F")}</td><td>{total(g.rows,"M")}</td><td>{count(g.rows,"F","presence","Participant")}</td><td>{count(g.rows,"M","presence","Participant")}</td><td>{count(g.rows,"F","avant","Réussi")}</td><td>{count(g.rows,"M","avant","Réussi")}</td><td>{count(g.rows,"F","apres","Réussi")}</td><td>{count(g.rows,"M","apres","Réussi")}</td><td>{count(g.rows,"F","apres","Échec")}</td><td>{count(g.rows,"M","apres","Échec")}</td><td>{count(g.rows,"F","presence","Absent")}</td><td>{count(g.rows,"M","presence","Absent")}</td></tr>)}
+              {summary.length===0&&<tr><td colSpan="15">Aucun candidat enregistré pour cette sélection.</td></tr>}
+              <tr><th colSpan="3">TOTAL</th>{["F","M"].map(s=><th key={"i"+s}>{total(source,s)}</th>)}{["F","M"].map(s=><th key={"p"+s}>{count(source,s,"presence","Participant")}</th>)}{["F","M"].map(s=><th key={"av"+s}>{count(source,s,"avant","Réussi")}</th>)}{["F","M"].map(s=><th key={"ap"+s}>{count(source,s,"apres","Réussi")}</th>)}{["F","M"].map(s=><th key={"ec"+s}>{count(source,s,"apres","Échec")}</th>)}{["F","M"].map(s=><th key={"ab"+s}>{count(source,s,"presence","Absent")}</th>)}</tr>
+              </tbody></table></div>
+              <h3 style={{marginTop:28}}>Validation des présences et résultats</h3><p>Pour chaque candidat, indiquez sa présence et son résultat à chaque étape. Les totaux ci-dessus se mettent à jour automatiquement.</p>
+              <div style={{overflowX:"auto"}}><table className="data-table"><thead><tr><th>Matricule</th><th>Nom complet</th><th>Sexe</th><th>Présence</th><th>Avant délibération</th><th>Après délibération</th></tr></thead><tbody>
+              {source.map(c=><tr key={c.matricule}><td>{c.matricule}</td><td>{[c.nom,c.postnom,c.prenom].filter(Boolean).join(" ")}</td><td>{c.sexe}</td><td><select value={getStat(c).presence} onChange={e=>setOne(c,"presence",e.target.value)}><option>À déterminer</option><option>Participant</option><option>Absent</option></select></td><td><select value={getStat(c).avant} onChange={e=>setOne(c,"avant",e.target.value)}><option>À déterminer</option><option>Réussi</option><option>Échec</option></select></td><td><select value={getStat(c).apres} onChange={e=>setOne(c,"apres",e.target.value)}><option>À déterminer</option><option>Réussi</option><option>Échec</option></select></td></tr>)}
+              {source.length===0&&<tr><td colSpan="6">Aucun candidat à afficher.</td></tr>}
+              </tbody></table></div>
+              <p style={{marginTop:12,fontSize:13,color:"#64748b"}}>Remarque : « inscrits » provient des listes nominales. Les autres chiffres sont comptabilisés selon les validations effectuées ici. Les deux colonnes de réussite ne se remplacent pas.</p>
+            </section>;
+          })()}
           {active === "Paramètres" && <Placeholder title="Paramètres" description="Configuration de la session, des règles de matriculation, des rôles et des modèles de documents." fields={["Session d'examen","Règle de matriculation","Règles de validation"]}/>}
           <footer>© 2026 TENASOSP MANAGEMENT <span>Plateforme de gestion des examens</span></footer>
         </section>
