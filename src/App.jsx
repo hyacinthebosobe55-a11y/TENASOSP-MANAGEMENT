@@ -62,7 +62,7 @@ function App() {
     e.preventDefault();
     const n = String(candidates.length + 1).padStart(3, "0");
     const code = candidate.matricule || "À générer après validation du format";
-    setCandidates([...candidates, { ...candidate, ordre: n, matricule: code, choix1:"", choix2:"", choix3:"", etablissement: sessionUser?.establishment || "Établissement non défini", soumisPar: sessionUser?.name || "", statut:"Reçue" }]);
+    setCandidates([...candidates, { ...candidate, ordre: n, matricule: code, choix1:"", choix2:"", choix3:"", etablissement: sessionUser?.establishment || "Établissement non défini", centre: centres[0]?.nom || "Centre non affecté", soumisPar: sessionUser?.name || "", statut:"Reçue" }]);
     setCandidate({ matricule: "", nom: "", postnom: "", prenom: "", sexe: "F", age: "", lieu: "", date: "", choix1: "", choix2: "", choix3: "" });
     setNotice("Liste nominale transmise à l’administrateur avec le nom de votre établissement.");
   };
@@ -105,7 +105,7 @@ function App() {
               <DataTable headers={["Nº","Matricule","Nom","Post-nom","Prénom","Sexe","Âge","Lieu naissance","Date naissance"]} rows={candidates.filter(c=>c.etablissement===sessionUser.establishment).sort((a,b)=>[a.nom,a.postnom,a.prenom].join(" ").localeCompare([b.nom,b.postnom,b.prenom].join(" "),"fr")).map((c,i)=>[i+1,c.matricule,c.nom,c.postnom,c.prenom,c.sexe,c.age,c.lieu,c.date])}/>
             </> : <>
               <div className="table-tools"><span>{candidates.length} candidat(s) reçu(s) de {new Set(candidates.map(c=>c.etablissement)).size} établissement(s)</span></div>
-              <DataTable headers={["Établissement d'origine","Nº","Matricule","Nom","Post-nom","Prénom","Sexe","Âge","Lieu naissance","Date naissance"]} rows={[...candidates].sort((a,b)=>a.etablissement.localeCompare(b.etablissement,"fr") || [a.nom,a.postnom,a.prenom].join(" ").localeCompare([b.nom,b.postnom,b.prenom].join(" "),"fr")).map((c,i)=>[c.etablissement,i+1,c.matricule,c.nom,c.postnom,c.prenom,c.sexe,c.age,c.lieu,c.date])}/>
+              <DataTable headers={["Centre","Établissement d'origine","Nº","Matricule","Nom","Post-nom","Prénom","Sexe","Âge","Lieu naissance","Date naissance"]} rows={[...candidates].sort((a,b)=>(a.centre||"").localeCompare(b.centre||"","fr") || a.etablissement.localeCompare(b.etablissement,"fr") || [a.nom,a.postnom,a.prenom].join(" ").localeCompare([b.nom,b.postnom,b.prenom].join(" "),"fr")).map((c,i)=>[c.centre,c.etablissement,i+1,c.matricule,c.nom,c.postnom,c.prenom,c.sexe,c.age,c.lieu,c.date])}/>
             </>}
           </section>}
           {active === "Palmarès reçu" && <section className="panel module-panel"><div className="panel-title"><div><h3>Palmarès reçu</h3><p>Résultats publiés par l’administrateur pour votre établissement.</p></div><button className="secondary-button" onClick={()=>window.print()}><Printer size={16}/> Imprimer</button></div><DataTable headers={["Matricule","Nom complet","Sexe","Pourcentage","1er choix","2e choix","3e choix"]} rows={palmares.filter(p=>p.etablissement===sessionUser.establishment).map(p=>[p.matricule,[p.nom,p.postnom,p.prenom].join(" "),p.sexe,p.pourcentage,p.choix1,p.choix2,p.choix3])}/></section>}
