@@ -38,7 +38,7 @@ function App() {
   const [active, setActive] = useState("Tableau de bord");
   const [menuOpen, setMenuOpen] = useState(false);
   const [centres, setCentres] = useState(initialCentres);
-  const [centreForm, setCentreForm] = useState({ province: "", codeProvince: "", pool: "", nom: "", code: "", implantation: "", hote: "", location: "" });
+  const [centreForm, setCentreForm] = useState({ province: "", codeProvince: "", pool: "", nom: "", code: "", implantation: "", commune: "", hote: "", location: "" });
   const [showCentreForm, setShowCentreForm] = useState(false);
   const [candidate, setCandidate] = useState({ matricule: "", nom: "", postnom: "", prenom: "", sexe: "F", age: "", lieu: "", date: "", choix1: "", choix2: "", choix3: "" });
   const [candidates, setCandidates] = useState([]);
@@ -56,14 +56,14 @@ function App() {
   const [statCentre, setStatCentre] = useState("");
   const [statEtablissement, setStatEtablissement] = useState("");
   const [affectationForm, setAffectationForm] = useState({ centre:"", fonction:"Surveillant", nom:"", sexe:"M", provenance:"POOL SECONDAIRE" });
-  const [etabForm, setEtabForm] = useState({ nom:"", matricule:"", regime:"", codeRegime:"", commune:"", centre:"", chef:"", email:"", identifiant:"", motDePasse:"" });
+  const [etabForm, setEtabForm] = useState({ option:"CTEB", ordre:"", gt:"", nom:"", matricule:"", regime:"", codeRegime:"", commune:"", centre:"", observations:"", chef:"", email:"", identifiant:"", motDePasse:"" });
   const [notice, setNotice] = useState("Bienvenue sur TENASOSP MANAGEMENT. Les modules de gestion sont en cours de mise en place.");
 
   const nav = (label) => { setActive(label); setMenuOpen(false); };
   const addCentre = (e) => {
     e.preventDefault();
     setCentres([...centres, centreForm]);
-    setCentreForm({ province: "", codeProvince: "", pool: "", nom: "", code: "", implantation: "", hote: "", location: "" });
+    setCentreForm({ province: "", codeProvince: "", pool: "", nom: "", code: "", implantation: "", commune: "", hote: "", location: "" });
     setShowCentreForm(false);
     setNotice("Centre ajouté à cette démonstration. La sauvegarde permanente sera activée avec la base de données.");
   };
@@ -169,8 +169,8 @@ function App() {
           <div className="notice"><ShieldCheck size={20}/><div><b>État du projet</b><span>{notice}</span></div></div>
           {active === "Tableau de bord" && <Dashboard centres={centres.length} candidates={candidates.length} onNav={nav}/>}
           {active === "Centres d'examen" && <section className="panel module-panel"><div className="panel-title"><div><h3>Centres d'examen</h3><p>Province, pool, code du centre, implantation, école hôte et localisation.</p></div><button className="primary-button" onClick={() => setShowCentreForm(!showCentreForm)}><Plus size={16}/> Nouveau centre</button></div>
-            {showCentreForm && <form className="form-grid" onSubmit={addCentre}>{[["province","Province"],["codeProvince","Code province"],["pool","Code pool"],["nom","Nom du centre"],["code","Code centre"],["implantation","Implantation"],["hote","École hôte"],["location","Location"]].map(([key,label])=><label key={key}>{label}<input required value={centreForm[key]} onChange={e=>setCentreForm({...centreForm,[key]:e.target.value})}/></label>)}<button className="primary-button" type="submit">Enregistrer le centre</button></form>}
-            <DataTable headers={["Province / code","Pool","Nom du centre","Code","Implantation","École hôte","Location"]} rows={centres.map(c=>[c.province+" / "+c.codeProvince,c.pool,c.nom,c.code,c.implantation,c.hote,c.location])}/>
+            {showCentreForm && <form className="form-grid" onSubmit={addCentre}>{[["province","Province"],["codeProvince","Code province"],["pool","Code pool"],["nom","Nom du centre"],["code","Code centre"],["implantation","Implantation"],["commune","Commune du centre"],["hote","École hôte"],["location","Localisation"]].map(([key,label])=><label key={key}>{label}<input required value={centreForm[key]} onChange={e=>setCentreForm({...centreForm,[key]:e.target.value})}/></label>)}<button className="primary-button" type="submit">Enregistrer le centre</button></form>}
+            <DataTable headers={["Province / code","Pool","Nom du centre","Code","Implantation","Commune","École hôte","Localisation"]} rows={centres.map(c=>[c.province+" / "+c.codeProvince,c.pool,c.nom,c.code,c.implantation,c.commune,c.hote,c.location])}/>
           </section>}
           {active === "Listes nominales" && <section className="panel module-panel"><div className="panel-title"><div><h3>{sessionUser.role === "admin" ? "Listes nominales reçues des établissements" : "Ma liste nominale"}</h3><p>{sessionUser.role === "admin" ? "L'administrateur reçoit les listes et identifie chaque candidat par son établissement d'origine." : "Saisissez les candidats de votre établissement puis transmettez la liste à l'administrateur."}</p></div><div className="button-row"><button className="secondary-button" onClick={printNominalList}><Printer size={16}/> Imprimer</button></div></div>
             {sessionUser.role === "chef" ? <>
@@ -186,23 +186,35 @@ function App() {
             </>}
           </section>}
           {active === "Palmarès reçu" && <section className="panel module-panel"><div className="panel-title"><div><h3>Palmarès reçu</h3><p>Résultats publiés par l’administrateur pour votre établissement.</p></div><button className="secondary-button" onClick={()=>printPalmaresEtablissement(palmares.filter(p=>p.etablissement===sessionUser.establishment),sessionUser.establishment)}><Printer size={16}/> Imprimer</button></div><DataTable headers={["Matricule","Nom complet","Sexe","Pourcentage","1er choix","2e choix","3e choix"]} rows={palmares.filter(p=>p.etablissement===sessionUser.establishment).map(p=>[p.matricule,[p.nom,p.postnom,p.prenom].join(" "),p.sexe,p.pourcentage,p.choix1,p.choix2,p.choix3])}/></section>}
-          {active === "Établissements" && <section className="panel module-panel"><div className="panel-title"><div><h3>Gestion des établissements</h3><p>L'administrateur crée les établissements, les rattache à un centre existant et crée le compte du chef d'établissement.</p></div></div>
-            <form className="form-grid" onSubmit={e=>{e.preventDefault();setEtablissements([...etablissements,{...etabForm}]);setEtabForm({nom:"",matricule:"",regime:"",codeRegime:"",commune:"",centre:"",chef:"",email:"",identifiant:"",motDePasse:""});setNotice("Établissement et compte du chef ajoutés à cette démonstration. La création réelle des comptes sera activée avec Supabase.");}}>
+          {active === "Établissements" && <section className="panel module-panel">
+            <div className="panel-title"><div><h3>Création des établissements</h3><p>Créez une école puis rattachez-la obligatoirement à un centre déjà créé. La commune est reprise automatiquement du centre.</p></div></div>
+            <form className="form-grid" onSubmit={e=>{
+              e.preventDefault();
+              if(!centres.some(c=>c.nom===etabForm.centre)){setNotice("Veuillez d'abord créer et sélectionner un centre.");return;}
+              if(etablissements.some(x=>x.nom.trim().toLowerCase()===etabForm.nom.trim().toLowerCase())){setNotice("Cet établissement existe déjà.");return;}
+              setEtablissements([...etablissements,{...etabForm,commune:(centres.find(c=>c.nom===etabForm.centre)||{}).commune||""}]);
+              setEtabForm({option:"CTEB",ordre:"",gt:"",nom:"",matricule:"",regime:"",codeRegime:"",commune:"",centre:"",observations:"",chef:"",email:"",identifiant:"",motDePasse:""});
+              setNotice("Établissement ajouté au centre sélectionné. La commune est reprise automatiquement.");
+            }}>
+              <label>Centre d'examen<select required value={etabForm.centre} onChange={e=>{const centre=centres.find(c=>c.nom===e.target.value);setEtabForm({...etabForm,centre:e.target.value,commune:centre?.commune||""});}}><option value="">Choisir un centre déjà créé</option>{centres.map((c,i)=><option key={i} value={c.nom}>{c.nom} — {c.code}</option>)}</select></label>
+              <label>Commune (automatique)<input readOnly value={etabForm.commune} placeholder="Reprise depuis le centre sélectionné"/></label>
+              <label>Option<input required value={etabForm.option} onChange={e=>setEtabForm({...etabForm,option:e.target.value})}/></label>
+              <label>N° d'ordre<input value={etabForm.ordre} onChange={e=>setEtabForm({...etabForm,ordre:e.target.value})}/></label>
+              <label>GT°<input value={etabForm.gt} onChange={e=>setEtabForm({...etabForm,gt:e.target.value})}/></label>
               <label>Nom de l'établissement<input required value={etabForm.nom} onChange={e=>setEtabForm({...etabForm,nom:e.target.value})}/></label>
               <label>Matricule de l'établissement<input required value={etabForm.matricule} onChange={e=>setEtabForm({...etabForm,matricule:e.target.value})} placeholder="Matricule officiel"/></label>
-              <label>Régime de gestion (R.G)<input required value={etabForm.regime} onChange={e=>setEtabForm({...etabForm,regime:e.target.value})} placeholder="Régime de gestion"/></label>
+              <label>Régime de gestion (R.G)<input required value={etabForm.regime} onChange={e=>setEtabForm({...etabForm,regime:e.target.value})}/></label>
               <label>Code du régime de gestion<input required value={etabForm.codeRegime} onChange={e=>setEtabForm({...etabForm,codeRegime:e.target.value})}/></label>
-              <label>Commune<input required value={etabForm.commune} onChange={e=>setEtabForm({...etabForm,commune:e.target.value})}/></label>
-              <label>Centre d'examen<select required value={etabForm.centre} onChange={e=>setEtabForm({...etabForm,centre:e.target.value})}><option value="">Choisir un centre déjà créé</option>{centres.map((c,i)=><option key={i} value={c.nom}>{c.nom} — {c.code}</option>)}</select></label>
+              <label>Observations<input value={etabForm.observations} onChange={e=>setEtabForm({...etabForm,observations:e.target.value})}/></label>
               <div className="form-section-label">Compte du chef d'établissement — créé par l'administrateur</div>
               <label>Nom du chef d'établissement<input required value={etabForm.chef} onChange={e=>setEtabForm({...etabForm,chef:e.target.value})}/></label>
               <label>E-mail du chef<input required type="email" value={etabForm.email} onChange={e=>setEtabForm({...etabForm,email:e.target.value})}/></label>
               <label>Identifiant de connexion<input required value={etabForm.identifiant} onChange={e=>setEtabForm({...etabForm,identifiant:e.target.value})}/></label>
               <label>Mot de passe provisoire<input required type="password" minLength="6" value={etabForm.motDePasse} onChange={e=>setEtabForm({...etabForm,motDePasse:e.target.value})}/></label>
-              <button className="primary-button" type="submit"><Plus size={16}/> Créer l'établissement et son compte</button>
+              <button className="primary-button" type="submit"><Plus size={16}/> Créer l'établissement</button>
             </form>
-            <div className="table-tools"><b>{etablissements.length} établissement(s) ajouté(s)</b></div>
-            <DataTable headers={["Établissement","Matricule établissement","R.G","Code R.G","Commune","Centre","Chef d'établissement","Identifiant"]} rows={etablissements.map(x=>[x.nom,x.matricule,x.regime,x.codeRegime,x.commune,x.centre,x.chef,x.identifiant])}/>
+            <div className="table-tools"><b>{etablissements.length} établissement(s) créé(s)</b><span>Les effectifs F/G sont calculés à partir des candidats inscrits dans les listes nominales.</span></div>
+            <DataTable headers={["Option","N° ord.","GT°","Établissement","Matricule établissement","R.G","Code R.G","Commune","Centre","Effectifs","F","G","Obs.","Chef","Identifiant"]} rows={etablissements.map(x=>{const cs=candidates.filter(k=>k.etablissement===x.nom);const f=cs.filter(k=>(k.sexe||"").toUpperCase()==="F").length;const g=cs.filter(k=>["M","G"].includes((k.sexe||"").toUpperCase())).length;return [x.option,x.ordre,x.gt,x.nom,x.matricule,x.regime,x.codeRegime,x.commune,x.centre,cs.length,f,g,x.observations,x.chef,x.identifiant];})}/>
           </section>}
           {active === "Provinces & pools" && <Placeholder title="Référentiel géographique" description="Configurer les provinces et les pools, avec leurs codes officiels utilisés dans la matriculation." fields={["Province","Code province","Pool","Code pool"]}/>}
           {active === "Affectations" && <section className="panel module-panel">
