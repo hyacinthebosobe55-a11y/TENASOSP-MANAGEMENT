@@ -58,7 +58,9 @@ function App() {
   const [statCentre, setStatCentre] = useState("");
   const [statEtablissement, setStatEtablissement] = useState("");
   const [affectationForm, setAffectationForm] = useState({ centre:"", fonction:"Surveillant", nom:"", sexe:"M", provenance:"POOL SECONDAIRE" });
-  const [etabForm, setEtabForm] = useState({ option:"CTEB", ordre:"", gt:"", nom:"", matricule:"", regime:"", codeRegime:"", commune:"", centre:"", observations:"", chef:"", email:"", identifiant:"", motDePasse:"" });
+  const [etabForm, setEtabForm] = useState({ option:"CTEB", ordre:"", codeEtablissement:"", nom:"", matricule:"", regime:"", codeRegime:"", commune:"", centre:"", observations:"" });
+  const [compteChefForm, setCompteChefForm] = useState({ etablissement:"", chef:"", email:"", identifiant:"", motDePasse:"" });
+  const [comptesChefs, setComptesChefs] = useState([]);
   const [notice, setNotice] = useState("Bienvenue sur TENASOSP MANAGEMENT. Les modules de gestion sont en cours de mise en place.");
 
   const nav = (label) => { setActive(label); setMenuOpen(false); };
@@ -82,7 +84,7 @@ function App() {
   const sortedCandidates = useMemo(() => [...candidates].sort((a,b) => [a.nom,a.postnom,a.prenom].join(" ").localeCompare([b.nom,b.postnom,b.prenom].join(" "), "fr")), [candidates]);
   const login = (e) => {
     e.preventDefault();
-    const found = demoAccounts.find(a => a.email.toLowerCase() === loginEmail.trim().toLowerCase() && a.password === loginPassword);
+    const found = [...demoAccounts, ...comptesChefs].find(a => a.email.toLowerCase() === loginEmail.trim().toLowerCase() && a.password === loginPassword);
     if (!found) { setLoginError("Identifiant ou mot de passe incorrect."); return; }
     setSessionUser(found); setLoginError(""); setActive(found.role === "admin" ? "Tableau de bord" : "Listes nominales");
     setNotice(found.role === "admin" ? "Connecté à l’espace administrateur." : "Connecté à l’espace de " + found.establishment + ".");
@@ -96,7 +98,7 @@ function App() {
     const stats = rows.map((e,i) => { const cs=candidates.filter(k=>k.etablissement===e.nom); return {i:i+1,e,eff:cs.length,f:cs.filter(k=>(k.sexe||"").toUpperCase()==="F").length,g:cs.filter(k=>["M","G"].includes((k.sexe||"").toUpperCase())).length}; });
     const total=stats.reduce((a,x)=>({eff:a.eff+x.eff,f:a.f+x.f,g:a.g+x.g}),{eff:0,f:0,g:0});
     const body=stats.map(x=>'<tr><td>'+x.i+'</td><td>'+esc(x.e.option)+'</td><td>'+esc(x.e.ordre)+'</td><td>'+esc(x.e.gt)+'</td><td>'+esc(x.e.nom)+'</td><td>'+esc(x.e.commune||centre.commune)+'</td><td>'+x.eff+'</td><td>'+x.f+'</td><td>'+x.g+'</td><td>'+esc(x.e.observations)+'</td></tr>').join("");
-    const html='<!doctype html><html><head><meta charset="utf-8"><title>LISTE NOMINALE ET CODÉE DES ÉTABLISSEMENTS</title><style>@page{size:A4 landscape;margin:12mm}body{font-family:Arial,sans-serif;color:#111}header{text-align:center;font-weight:bold;line-height:1.5;margin-bottom:18px}.meta{display:flex;justify-content:space-between;margin:8px 0 16px;font-size:12px}h2{text-align:center;font-size:17px;text-decoration:underline;margin:18px 0}table{border-collapse:collapse;width:100%;font-size:10px}th,td{border:1px solid #222;padding:7px 5px}th{text-align:center;background:#eee}td:nth-child(1),td:nth-child(2),td:nth-child(3),td:nth-child(4),td:nth-child(7),td:nth-child(8),td:nth-child(9){text-align:center}.total{font-weight:bold}footer{display:flex;justify-content:space-between;margin-top:35px;font-size:12px}footer div{text-align:center;min-width:220px}</style></head><body><header>RÉPUBLIQUE DÉMOCRATIQUE DU CONGO<br>MINISTÈRE DE L’ÉDUCATION NATIONALE ET NOUVELLE CITOYENNETÉ<br>INSPECTION GÉNÉRALE – TENASOSP</header><h2>LISTE NOMINALE ET CODÉE DES ÉTABLISSEMENTS</h2><div class="meta"><span><b>PROVINCE :</b> '+esc(centre.province)+' &nbsp; <b>CODE :</b> '+esc(centre.codeProvince)+'</span><span><b>CENTRE :</b> '+esc(centreNom)+' &nbsp; <b>CODE :</b> '+esc(centre.code)+'</span></div><div class="meta"><span><b>POOL :</b> '+esc(centre.pool)+'</span><span><b>IMPLANTATION :</b> '+esc(centre.implantation)+'</span><span><b>ÉCOLE HÔTE :</b> '+esc(centre.hote)+'</span></div><table><thead><tr><th>N°</th><th>OPTION</th><th>N° ORD./ORD</th><th>GT°</th><th>ÉTABLISSEMENTS</th><th>COMMUNE</th><th>EFFECTIFS</th><th>F</th><th>G</th><th>OBS.</th></tr></thead><tbody>'+body+'<tr class="total"><td colspan="6">TOTAL</td><td>'+total.eff+'</td><td>'+total.f+'</td><td>'+total.g+'</td><td></td></tr></tbody></table><footer><b>Sceau du pool</b><div>Fait à Kinshasa le ……/……/2026<br>Chef de pool<br><br><br>____________________________</div></footer></body></html>';
+    const html='<!doctype html><html><head><meta charset="utf-8"><title>LISTE NOMINALE ET CODÉE DES ÉTABLISSEMENTS</title><style>@page{size:A4 landscape;margin:12mm}body{font-family:Arial,sans-serif;color:#111}header{text-align:center;font-weight:bold;line-height:1.5;margin-bottom:18px}.meta{display:flex;justify-content:space-between;margin:8px 0 16px;font-size:12px}h2{text-align:center;font-size:17px;text-decoration:underline;margin:18px 0}table{border-collapse:collapse;width:100%;font-size:10px}th,td{border:1px solid #222;padding:7px 5px}th{text-align:center;background:#eee}td:nth-child(1),td:nth-child(2),td:nth-child(3),td:nth-child(4),td:nth-child(7),td:nth-child(8),td:nth-child(9){text-align:center}.total{font-weight:bold}footer{display:flex;justify-content:space-between;margin-top:35px;font-size:12px}footer div{text-align:center;min-width:220px}</style></head><body><header>RÉPUBLIQUE DÉMOCRATIQUE DU CONGO<br>MINISTÈRE DE L’ÉDUCATION NATIONALE ET NOUVELLE CITOYENNETÉ<br>INSPECTION GÉNÉRALE – TENASOSP</header><h2>LISTE NOMINALE ET CODÉE DES ÉTABLISSEMENTS</h2><div class="meta"><span><b>PROVINCE :</b> '+esc(centre.province)+' &nbsp; <b>CODE :</b> '+esc(centre.codeProvince)+'</span><span><b>CENTRE :</b> '+esc(centreNom)+' &nbsp; <b>CODE :</b> '+esc(centre.code)+'</span></div><div class="meta"><span><b>POOL :</b> '+esc(centre.pool)+'</span><span><b>IMPLANTATION :</b> '+esc(centre.implantation)+'</span><span><b>ÉCOLE HÔTE :</b> '+esc(centre.hote)+'</span></div><table><thead><tr><th>N°</th><th>OPTION</th><th>N° ORD./ORD</th><th>Code établissement</th><th>ÉTABLISSEMENTS</th><th>COMMUNE</th><th>EFFECTIFS</th><th>F</th><th>G</th><th>OBS.</th></tr></thead><tbody>'+body+'<tr class="total"><td colspan="6">TOTAL</td><td>'+total.eff+'</td><td>'+total.f+'</td><td>'+total.g+'</td><td></td></tr></tbody></table><footer><b>Sceau du pool</b><div>Fait à Kinshasa le ……/……/2026<br>Chef de pool<br><br><br>____________________________</div></footer></body></html>';
     const w=window.open("","_blank"); if(!w){setNotice("Autorisez les fenêtres pop-up pour imprimer cette liste.");return;} w.document.write(html);w.document.close();w.focus();setTimeout(()=>w.print(),700);
   };
   const printCentrePalmares = (centreNom = publicationCentre) => {
@@ -211,34 +213,47 @@ function App() {
           </section>}
                     {active === "Palmarès reçu" && <section className="panel module-panel"><div className="panel-title"><div><h3>Palmarès reçu</h3><p>Résultats publiés par l’administrateur pour votre établissement.</p></div><button className="secondary-button" onClick={()=>printPalmaresEtablissement(palmares.filter(p=>p.etablissement===sessionUser.establishment),sessionUser.establishment)}><Printer size={16}/> Imprimer</button></div><DataTable headers={["Matricule","Nom complet","Sexe","Pourcentage","1er choix","2e choix","3e choix"]} rows={palmares.filter(p=>p.etablissement===sessionUser.establishment).map(p=>[p.matricule,[p.nom,p.postnom,p.prenom].join(" "),p.sexe,p.pourcentage,p.choix1,p.choix2,p.choix3])}/></section>}
           {active === "Établissements" && <section className="panel module-panel">
-            <div className="panel-title"><div><h3>Création des établissements</h3><p>Créez une école puis rattachez-la obligatoirement à un centre déjà créé. La commune est reprise automatiquement du centre.</p></div></div>
+            <div className="panel-title"><div><h3>Enregistrement des établissements</h3><p>Enregistrez d'abord les informations administratives de chaque établissement, puis créez séparément le compte de son chef.</p></div></div>
             <form className="form-grid" onSubmit={e=>{
               e.preventDefault();
               if(!centres.some(c=>c.nom===etabForm.centre)){setNotice("Veuillez d'abord créer et sélectionner un centre.");return;}
               if(etablissements.some(x=>x.nom.trim().toLowerCase()===etabForm.nom.trim().toLowerCase())){setNotice("Cet établissement existe déjà.");return;}
               setEtablissements([...etablissements,{...etabForm,commune:(centres.find(c=>c.nom===etabForm.centre)||{}).commune||""}]);
-              setEtabForm({option:"CTEB",ordre:"",gt:"",nom:"",matricule:"",regime:"",codeRegime:"",commune:"",centre:"",observations:"",chef:"",email:"",identifiant:"",motDePasse:""});
-              setNotice("Établissement ajouté au centre sélectionné. La commune est reprise automatiquement.");
+              setEtabForm({option:"CTEB",ordre:"",codeEtablissement:"",nom:"",matricule:"",regime:"",codeRegime:"",commune:"",centre:"",observations:""});
+              setNotice("Établissement enregistré. Vous pouvez maintenant créer séparément le compte de son chef.");
             }}>
               <label>Centre d'examen<select required value={etabForm.centre} onChange={e=>{const centre=centres.find(c=>c.nom===e.target.value);setEtabForm({...etabForm,centre:e.target.value,commune:centre?.commune||""});}}><option value="">Choisir un centre déjà créé</option>{centres.map((c,i)=><option key={i} value={c.nom}>{c.nom} — {c.code}</option>)}</select></label>
               <label>Commune (automatique)<input readOnly value={etabForm.commune} placeholder="Reprise depuis le centre sélectionné"/></label>
               <label>Option<input required value={etabForm.option} onChange={e=>setEtabForm({...etabForm,option:e.target.value})}/></label>
               <label>N° d'ordre<input value={etabForm.ordre} onChange={e=>setEtabForm({...etabForm,ordre:e.target.value})}/></label>
-              <label>GT°<input value={etabForm.gt} onChange={e=>setEtabForm({...etabForm,gt:e.target.value})}/></label>
+              <label>Code établissement<input required value={etabForm.codeEtablissement} onChange={e=>setEtabForm({...etabForm,codeEtablissement:e.target.value})}/></label>
               <label>Nom de l'établissement<input required value={etabForm.nom} onChange={e=>setEtabForm({...etabForm,nom:e.target.value})}/></label>
               <label>Matricule de l'établissement<input required value={etabForm.matricule} onChange={e=>setEtabForm({...etabForm,matricule:e.target.value})} placeholder="Matricule officiel"/></label>
               <label>Régime de gestion (R.G)<input required value={etabForm.regime} onChange={e=>setEtabForm({...etabForm,regime:e.target.value})}/></label>
               <label>Code du régime de gestion<input required value={etabForm.codeRegime} onChange={e=>setEtabForm({...etabForm,codeRegime:e.target.value})}/></label>
               <label>Observations<input value={etabForm.observations} onChange={e=>setEtabForm({...etabForm,observations:e.target.value})}/></label>
-              <div className="form-section-label">Compte du chef d'établissement — créé par l'administrateur</div>
-              <label>Nom du chef d'établissement<input required value={etabForm.chef} onChange={e=>setEtabForm({...etabForm,chef:e.target.value})}/></label>
-              <label>E-mail du chef<input required type="email" value={etabForm.email} onChange={e=>setEtabForm({...etabForm,email:e.target.value})}/></label>
-              <label>Identifiant de connexion<input required value={etabForm.identifiant} onChange={e=>setEtabForm({...etabForm,identifiant:e.target.value})}/></label>
-              <label>Mot de passe provisoire<input required type="password" minLength="6" value={etabForm.motDePasse} onChange={e=>setEtabForm({...etabForm,motDePasse:e.target.value})}/></label>
-              <button className="primary-button" type="submit"><Plus size={16}/> Créer l'établissement</button>
+              <button className="primary-button" type="submit"><Plus size={16}/> Enregistrer l'établissement</button>
             </form>
-            <div className="table-tools"><b>{etablissements.length} établissement(s) créé(s)</b><span>Les effectifs F/G sont calculés à partir des candidats inscrits dans les listes nominales.</span></div>
-            <DataTable headers={["Option","N° ord.","GT°","Établissement","Matricule établissement","R.G","Code R.G","Commune","Centre","Effectifs","F","G","Obs.","Chef","Identifiant"]} rows={etablissements.map(x=>{const cs=candidates.filter(k=>k.etablissement===x.nom);const f=cs.filter(k=>(k.sexe||"").toUpperCase()==="F").length;const g=cs.filter(k=>["M","G"].includes((k.sexe||"").toUpperCase())).length;return [x.option,x.ordre,x.gt,x.nom,x.matricule,x.regime,x.codeRegime,x.commune,x.centre,cs.length,f,g,x.observations,x.chef,x.identifiant];})}/>
+            <div className="table-tools"><b>{etablissements.length} établissement(s) enregistré(s)</b><span>Les effectifs F/G sont calculés à partir des candidats inscrits dans les listes nominales.</span></div>
+            <DataTable headers={["Option","N° ord.","Code établissement","Établissement","Matricule établissement","R.G","Code R.G","Commune","Centre","Effectifs","F","G","Obs."]} rows={etablissements.map(x=>{const cs=candidates.filter(k=>k.etablissement===x.nom);const f=cs.filter(k=>(k.sexe||"").toUpperCase()==="F").length;const g=cs.filter(k=>["M","G"].includes((k.sexe||"").toUpperCase())).length;return [x.option,x.ordre,x.codeEtablissement,x.nom,x.matricule,x.regime,x.codeRegime,x.commune,x.centre,cs.length,f,g,x.observations];})}/>
+            <div className="panel-title" style={{marginTop:30}}><div><h3>Création des comptes des chefs d'établissement</h3><p>Cette opération est indépendante de l'enregistrement de l'établissement. Sélectionnez une école déjà enregistrée.</p></div></div>
+            <form className="form-grid" onSubmit={e=>{
+              e.preventDefault();
+              if(!etablissements.some(x=>x.nom===compteChefForm.etablissement)){setNotice("Sélectionnez un établissement déjà enregistré.");return;}
+              if(comptesChefs.some(x=>x.email.toLowerCase()===compteChefForm.email.trim().toLowerCase()||x.identifiant.toLowerCase()===compteChefForm.identifiant.trim().toLowerCase())){setNotice("Cet e-mail ou cet identifiant est déjà utilisé.");return;}
+              const etab=etablissements.find(x=>x.nom===compteChefForm.etablissement);
+              setComptesChefs([...comptesChefs,{...compteChefForm,role:"chef",name:compteChefForm.chef,establishment:etab.nom}]);
+              setCompteChefForm({etablissement:"",chef:"",email:"",identifiant:"",motDePasse:""});
+              setNotice("Compte du chef créé dans cette démonstration. Il pourra se connecter avec son e-mail et son mot de passe.");
+            }}>
+              <label>Établissement<select required value={compteChefForm.etablissement} onChange={e=>setCompteChefForm({...compteChefForm,etablissement:e.target.value})}><option value="">Choisir un établissement enregistré</option>{etablissements.map(x=><option key={x.nom} value={x.nom}>{x.nom}</option>)}</select></label>
+              <label>Nom du chef d'établissement<input required value={compteChefForm.chef} onChange={e=>setCompteChefForm({...compteChefForm,chef:e.target.value})}/></label>
+              <label>E-mail du chef<input required type="email" value={compteChefForm.email} onChange={e=>setCompteChefForm({...compteChefForm,email:e.target.value})}/></label>
+              <label>Identifiant de connexion<input required value={compteChefForm.identifiant} onChange={e=>setCompteChefForm({...compteChefForm,identifiant:e.target.value})}/></label>
+              <label>Mot de passe provisoire<input required type="password" minLength="6" value={compteChefForm.motDePasse} onChange={e=>setCompteChefForm({...compteChefForm,motDePasse:e.target.value})}/></label>
+              <button className="primary-button" type="submit" disabled={!etablissements.length}><Plus size={16}/> Créer le compte du chef</button>
+            </form>
+            <DataTable headers={["Établissement","Chef","E-mail","Identifiant"]} rows={comptesChefs.map(x=>[x.etablissement,x.chef,x.email,x.identifiant])}/>
           </section>}
           {active === "Provinces & pools" && <Placeholder title="Référentiel géographique" description="Configurer les provinces et les pools, avec leurs codes officiels utilisés dans la matriculation." fields={["Province","Code province","Pool","Code pool"]}/>}
           {active === "Affectations" && <section className="panel module-panel">
