@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "./supabaseClient";
 import {
   LayoutDashboard, School, Users, Building2, ClipboardList, UserCog,
   FileCheck2, BarChart3, Settings, Menu, Bell, ChevronDown,
@@ -24,15 +25,37 @@ const initialCentres = [
   { province: "Province à définir", codeProvince: "15", pool: "08", nom: "Centre de démonstration", code: "41", implantation: "À compléter", hote: "École hôte à définir", location: "—" }
 ];
 
-const demoAccounts = [
-  { email:"admin@tenasosp.test", password:"Admin123!", role:"admin", name:"Administrateur du pool", establishment:"" },
-  { email:"chef1@tenasosp.test", password:"Chef123!", role:"chef", name:"Chef d'établissement A", establishment:"Institut de démonstration A" },
-  { email:"chef2@tenasosp.test", password:"Chef123!", role:"chef", name:"Chef d'établissement B", establishment:"Institut de démonstration B" },
-  { email:"chef3@tenasosp.test", password:"Chef123!", role:"chef", name:"Chef d'établissement C", establishment:"Institut de démonstration C" }
-];
+async function buildSessionUser(user) {
+  if (!user?.id) throw new Error("Session utilisateur introuvable.");
+  const { data: profile, error } = await supabase
+    .from("profiles")
+    .select("id, nom_complet, role, actif, etablissement_id")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (error) throw error;
+  if (!profile || !profile.actif) throw new Error("Aucun profil actif n'est associé à ce compte.");
+  let establishment = "";
+  if (profile.etablissement_id) {
+    const { data: etab, error: etabError } = await supabase
+      .from("etablissements")
+      .select("nom")
+      .eq("id", profile.etablissement_id)
+      .maybeSingle();
+    if (etabError) throw etabError;
+    establishment = etab?.nom || "";
+  }
+  return {
+    id: profile.id,
+    email: user.email || "",
+    role: profile.role,
+    name: profile.nom_complet,
+    establishment
+  };
+}
 
 function App() {
   const [sessionUser, setSessionUser] = useState(null);
+  const [authChecking, setAuthChecking] = useState(true);
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [loginError, setLoginError] = useState("");
@@ -83,14 +106,63 @@ function App() {
     setNotice("Liste nominale transmise à l’administrateur avec le nom de votre établissement.");
   };
   const sortedCandidates = useMemo(() => [...candidates].sort((a,b) => [a.nom,a.postnom,a.prenom].join(" ").localeCompare([b.nom,b.postnom,b.prenom].join(" "), "fr")), [candidates]);
-  const login = (e) => {
+  useEffect(() => {
+    let mounted = true;
+    const restoreSession = async () => {
+      const { data } = await supabase.auth.getSession();
+      if (data.session?.user) {
+        try {
+          const profile = await buildSessionUser(data.session.user);
+          if (mounted) {
+            setSessionUser(profile);
+            setActive(profile.role === "admin" ? "Tableau de bord" : "Listes nominales");
+          }
+        } catch (error) {
+          await supabase.auth.signOut();
+          if (mounted) setLoginError(error.message || "Profil utilisateur invalide.");
+        }
+      }
+      if (mounted) setAuthChecking(false);
+    };
+    restoreSession();
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session?.user && mounted) setSessionUser(null);
+    });
+    return () => {
+      mounted = false;
+      listener.subscription.unsubscribe();
+    };
+  }, []);
+
+  const login = async (e) => {
     e.preventDefault();
-    const found = [...demoAccounts, ...comptesChefs].find(a => a.email.toLowerCase() === loginEmail.trim().toLowerCase() && a.password === loginPassword);
-    if (!found) { setLoginError("Identifiant ou mot de passe incorrect."); return; }
-    setSessionUser(found); setLoginError(""); setActive(found.role === "admin" ? "Tableau de bord" : "Listes nominales");
-    setNotice(found.role === "admin" ? "Connecté à l’espace administrateur." : "Connecté à l’espace de " + found.establishment + ".");
+    setLoginError("");
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: loginEmail.trim(),
+      password: loginPassword
+    });
+    if (error) {
+      setLoginError("Connexion refusée : vérifiez votre e-mail et votre mot de passe.");
+      return;
+    }
+    try {
+      const profile = await buildSessionUser(data.user);
+      setSessionUser(profile);
+      setActive(profile.role === "admin" ? "Tableau de bord" : "Listes nominales");
+      setNotice(profile.role === "admin" ? "Connecté à l’espace administrateur." : "Connecté à l’espace de " + profile.establishment + ".");
+    } catch (profileError) {
+      await supabase.auth.signOut();
+      setLoginError(profileError.message || "Votre profil n'est pas configuré.");
+    }
   };
-  const logout = () => { setSessionUser(null); setLoginEmail(""); setLoginPassword(""); setActive("Tableau de bord"); setNotice("Vous êtes déconnecté."); };
+  const logout = async () => {
+    await supabase.auth.signOut();
+    setSessionUser(null);
+    setLoginEmail("");
+    setLoginPassword("");
+    setActive("Tableau de bord");
+    setNotice("Vous êtes déconnecté.");
+  };
   const printCentreEtablissements = (centreNom) => {
     const centre = centres.find(x => x.nom === centreNom) || {};
     const rows = etablissements.filter(e => e.centre === centreNom).sort((a,b) => (Number(a.ordre)||9999)-(Number(b.ordre)||9999) || a.nom.localeCompare(b.nom,"fr"));
@@ -194,7 +266,8 @@ function App() {
     ? navigation.filter(x => ["Listes nominales", "Palmarès reçu"].includes(x.label))
     : navigation.filter(x => x.label !== "Palmarès reçu");
 
-  if (!sessionUser) return <div style={{minHeight:"100vh",display:"grid",placeItems:"center",padding:20,background:"#f3f6fb"}}><div className="panel" style={{width:"min(100%,460px)",padding:28}}><div className="brand" style={{marginBottom:24}}><div className="brand-mark"><GraduationCap size={25}/></div><div><strong>TENASOSP</strong><span>MANAGEMENT</span></div></div><h2>Connexion</h2><p className="subtitle">Accédez à votre espace selon votre rôle.</p><form className="form-grid" onSubmit={login}><label>E-mail / identifiant<input required type="email" value={loginEmail} onChange={e=>setLoginEmail(e.target.value)} placeholder="Votre adresse e-mail"/></label><label>Mot de passe<input required type="password" value={loginPassword} onChange={e=>setLoginPassword(e.target.value)}/></label><button className="primary-button" type="submit">Se connecter</button></form>{loginError && <p style={{color:"#b42318"}}>{loginError}</p>}<div className="empty-state" style={{marginTop:20}}><b>Comptes de démonstration</b><span>Administrateur : admin@tenasosp.test / Admin123!</span><span>Chef A : chef1@tenasosp.test / Chef123!</span><span>Chef B : chef2@tenasosp.test / Chef123!</span><span>Chef C : chef3@tenasosp.test / Chef123!</span><small>Comptes temporaires de test, non sécurisés pour la production.</small></div></div></div>;
+  if (authChecking) return <div style={{minHeight:"100vh",display:"grid",placeItems:"center",padding:20}}>Vérification de la session TENASOSP…</div>;
+  if (!sessionUser) return <div style={{minHeight:"100vh",display:"grid",placeItems:"center",padding:20,background:"#f3f6fb"}}><div className="panel" style={{width:"min(100%,460px)",padding:28}}><div className="brand" style={{marginBottom:24}}><div className="brand-mark"><GraduationCap size={25}/></div><div><strong>TENASOSP</strong><span>MANAGEMENT</span></div></div><h2>Connexion</h2><p className="subtitle">Accédez à votre espace selon votre rôle.</p><form className="form-grid" onSubmit={login}><label>Adresse e-mail<input required type="email" value={loginEmail} onChange={e=>setLoginEmail(e.target.value)} placeholder="Votre adresse e-mail"/></label><label>Mot de passe<input required type="password" value={loginPassword} onChange={e=>setLoginPassword(e.target.value)}/></label><button className="primary-button" type="submit">Se connecter</button></form>{loginError && <p style={{color:"#b42318"}}>{loginError}</p>}</div></div>;
 
   return (
     <div className="app-shell">
