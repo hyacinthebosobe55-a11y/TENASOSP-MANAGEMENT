@@ -142,7 +142,7 @@ function App() {
       password: loginPassword
     });
     if (error) {
-      setLoginError("Connexion refusée : vérifiez votre e-mail et votre mot de passe.");
+      setLoginError("Erreur Supabase : " + error.message);
       return;
     }
     try {
