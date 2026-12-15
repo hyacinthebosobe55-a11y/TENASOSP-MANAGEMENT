@@ -21,9 +21,7 @@ const navigation = [
   { label: "Statistiques", icon: BarChart3 }
 ];
 
-const initialCentres = [
-  { province: "Province à définir", codeProvince: "15", pool: "08", nom: "Centre de démonstration", code: "41", implantation: "À compléter", hote: "École hôte à définir", location: "—" }
-];
+const initialCentres = [];
 
 async function buildSessionUser(user) {
   if (!user?.id) throw new Error("Session utilisateur introuvable.");
@@ -61,6 +59,11 @@ function App() {
   const [loginError, setLoginError] = useState("");
   const [active, setActive] = useState("Tableau de bord");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [provinces, setProvinces] = useState([]);
+  const [pools, setPools] = useState([]);
+  const [provinceForm, setProvinceForm] = useState({ nom: "", code: "" });
+  const [poolForm, setPoolForm] = useState({ provinceId: "", nom: "", code: "" });
+  const [geoSaving, setGeoSaving] = useState(false);
   const [centres, setCentres] = useState(initialCentres);
   const [centreForm, setCentreForm] = useState({ province: "", codeProvince: "", pool: "", nom: "", code: "", implantation: "", commune: "", hote: "", location: "" });
   const [showCentreForm, setShowCentreForm] = useState(false);
@@ -88,6 +91,52 @@ function App() {
   const [notice, setNotice] = useState("Bienvenue sur TENASOSP MANAGEMENT. Les modules de gestion sont en cours de mise en place.");
 
   const nav = (label) => { setActive(label); setMenuOpen(false); };
+
+  useEffect(() => {
+    if (!sessionUser || sessionUser.role !== "admin") return;
+    let cancelled = false;
+    const loadGeography = async () => {
+      const [provinceResult, poolResult] = await Promise.all([
+        supabase.from("provinces").select("id, nom, code").order("nom"),
+        supabase.from("pools").select("id, province_id, nom, code").order("nom")
+      ]);
+      if (cancelled) return;
+      if (provinceResult.error || poolResult.error) {
+        setNotice("Erreur de chargement des provinces et pools : " + (provinceResult.error?.message || poolResult.error?.message));
+        return;
+      }
+      setProvinces(provinceResult.data || []);
+      setPools(poolResult.data || []);
+    };
+    loadGeography();
+    return () => { cancelled = true; };
+  }, [sessionUser]);
+
+  const addProvince = async (e) => {
+    e.preventDefault();
+    setGeoSaving(true);
+    const payload = { nom: provinceForm.nom.trim(), code: provinceForm.code.trim() };
+    const { data, error } = await supabase.from("provinces").insert(payload).select("id, nom, code").single();
+    setGeoSaving(false);
+    if (error) { setNotice("Impossible d'enregistrer la province : " + error.message); return; }
+    setProvinces(current => [...current, data].sort((a,b)=>a.nom.localeCompare(b.nom,"fr")));
+    setProvinceForm({ nom: "", code: "" });
+    setNotice("Province enregistrée dans Supabase.");
+  };
+
+  const addPool = async (e) => {
+    e.preventDefault();
+    if (!poolForm.provinceId) { setNotice("Sélectionnez d'abord une province."); return; }
+    setGeoSaving(true);
+    const payload = { province_id: poolForm.provinceId, nom: poolForm.nom.trim(), code: poolForm.code.trim() };
+    const { data, error } = await supabase.from("pools").insert(payload).select("id, province_id, nom, code").single();
+    setGeoSaving(false);
+    if (error) { setNotice("Impossible d'enregistrer le pool : " + error.message); return; }
+    setPools(current => [...current, data].sort((a,b)=>a.nom.localeCompare(b.nom,"fr")));
+    setPoolForm({ provinceId: "", nom: "", code: "" });
+    setNotice("Pool enregistré et rattaché à sa province dans Supabase.");
+  };
+
   const addCentre = (e) => {
     e.preventDefault();
     setCentres([...centres, centreForm]);
@@ -356,7 +405,26 @@ function App() {
             \n            <div className="table-wrap"><table><thead><tr>{["Établissement","Chef","E-mail","Identifiant","Fiche"].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{comptesChefs.length ? comptesChefs.map((x,i)=><tr key={i}><td>{x.etablissement}</td><td>{x.chef}</td><td>{x.email}</td><td>{x.identifiant}</td><td><button className="secondary-button" onClick={()=>printFicheCompteChef(x)}><Printer size={15}/> Imprimer la fiche</button></td></tr>) : <tr><td colSpan="5" className="table-empty">Aucun compte enregistré.</td></tr>}</tbody></table></div>
 
           </section>}
-          {active === "Provinces & pools" && <Placeholder title="Référentiel géographique" description="Configurer les provinces et les pools, avec leurs codes officiels utilisés dans la matriculation." fields={["Province","Code province","Pool","Code pool"]}/>}
+          {active === "Provinces & pools" && <section className="panel module-panel">
+            <div className="panel-title"><div><h3>Gestion des provinces et des pools</h3><p>Enregistrez d'abord les provinces, puis rattachez chaque pool à sa province. Les données sont conservées dans Supabase.</p></div></div>
+            <h3>1. Enregistrer une province</h3>
+            <form className="form-grid" onSubmit={addProvince}>
+              <label>Nom de la province<input required value={provinceForm.nom} onChange={e=>setProvinceForm({...provinceForm,nom:e.target.value.toUpperCase()})} placeholder="Ex. KINSHASA"/></label>
+              <label>Code de la province<input required value={provinceForm.code} onChange={e=>setProvinceForm({...provinceForm,code:e.target.value.trim()})} placeholder="Code officiel"/></label>
+              <button className="primary-button" type="submit" disabled={geoSaving}><Plus size={16}/> Enregistrer la province</button>
+            </form>
+            <div className="table-tools"><b>{provinces.length} province(s) enregistrée(s)</b></div>
+            <DataTable headers={["Province","Code"]} rows={provinces.map(p=>[p.nom,p.code])}/>
+            <h3 style={{marginTop:28}}>2. Enregistrer un pool</h3>
+            <form className="form-grid" onSubmit={addPool}>
+              <label>Province de rattachement<select required value={poolForm.provinceId} onChange={e=>setPoolForm({...poolForm,provinceId:e.target.value})}><option value="">Choisir une province</option>{provinces.map(p=><option key={p.id} value={p.id}>{p.nom} — {p.code}</option>)}</select></label>
+              <label>Nom du pool<input required value={poolForm.nom} onChange={e=>setPoolForm({...poolForm,nom:e.target.value.toUpperCase()})} placeholder="Ex. POOL SECONDAIRE MALUKU 4"/></label>
+              <label>Code du pool<input required value={poolForm.code} onChange={e=>setPoolForm({...poolForm,code:e.target.value.trim()})} placeholder="Code officiel"/></label>
+              <button className="primary-button" type="submit" disabled={geoSaving || !provinces.length}><Plus size={16}/> Enregistrer le pool</button>
+            </form>
+            <div className="table-tools"><b>{pools.length} pool(s) enregistré(s)</b></div>
+            <DataTable headers={["Pool","Code","Province"]} rows={pools.map(p=>[p.nom,p.code,provinces.find(x=>x.id===p.province_id)?.nom || "—"])}/>
+          </section>}
           {active === "Affectations" && <section className="panel module-panel">
             <div className="panel-title"><div><h3>Affectation des membres dans les centres</h3><p>Enregistrez les surveillants, conseillers, chefs et secrétaires, puis imprimez le document officiel correspondant.</p></div></div>
             <form className="form-grid" onSubmit={e=>{e.preventDefault();const centre=centres.find(x=>x.nom===affectationForm.centre);if(!centre){setNotice("Sélectionnez un centre existant.");return;}if(["Conseiller","Chef","Secretaire"].includes(affectationForm.fonction)&&affectations.some(a=>a.centre===affectationForm.centre&&a.fonction===affectationForm.fonction)){setNotice("Ce centre possède déjà une affectation pour cette fonction. Modifiez la ligne existante ou supprimez-la avant d'en ajouter une autre.");return;}setAffectations([...affectations,{...affectationForm,code:centre.code,province:centre.province,implantation:centre.implantation}]);setAffectationForm({...affectationForm,nom:""});setNotice("Membre affecté au centre.");}}>
