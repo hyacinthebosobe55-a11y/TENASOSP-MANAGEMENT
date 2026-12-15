@@ -96,17 +96,33 @@ function App() {
     if (!sessionUser || sessionUser.role !== "admin") return;
     let cancelled = false;
     const loadGeography = async () => {
-      const [provinceResult, poolResult] = await Promise.all([
+      const [provinceResult, poolResult, centreResult, etabResult] = await Promise.all([
         supabase.from("provinces").select("id, nom, code").order("nom"),
-        supabase.from("pools").select("id, province_id, nom, code").order("nom")
+        supabase.from("pools").select("id, province_id, nom, code").order("nom"),
+        supabase.from("centres").select("id, pool_id, nom, code, implantation, commune, ecole_hote").order("nom"),
+        supabase.from("etablissements").select("id, centre_id, option, numero_ordre, code_etablissement, nom, matricule, regime_gestion, code_regime, commune, nom_chef, email_chef, observations").order("nom")
       ]);
       if (cancelled) return;
-      if (provinceResult.error || poolResult.error) {
-        setNotice("Erreur de chargement des provinces et pools : " + (provinceResult.error?.message || poolResult.error?.message));
+      const failure = provinceResult.error || poolResult.error || centreResult.error || etabResult.error;
+      if (failure) {
+        setNotice("Erreur de chargement des données : " + failure.message);
         return;
       }
-      setProvinces(provinceResult.data || []);
-      setPools(poolResult.data || []);
+      const provinceRows = provinceResult.data || [];
+      const poolRows = poolResult.data || [];
+      const centreRows = centreResult.data || [];
+      const etabRows = etabResult.data || [];
+      setProvinces(provinceRows);
+      setPools(poolRows);
+      setCentres(centreRows.map(c => {
+        const pool = poolRows.find(p => p.id === c.pool_id) || {};
+        const province = provinceRows.find(p => p.id === pool.province_id) || {};
+        return { id:c.id, pool_id:c.pool_id, province:province.nom || "", codeProvince:province.code || "", pool:pool.nom || "", poolCode:pool.code || "", nom:c.nom, code:c.code, implantation:c.implantation || "", commune:c.commune || "", hote:c.ecole_hote || "", location:"" };
+      }));
+      setEtablissements(etabRows.map(e => {
+        const centre = centreRows.find(c => c.id === e.centre_id) || {};
+        return { id:e.id, centre_id:e.centre_id, centre:centre.nom || "", option:e.option || "", ordre:e.numero_ordre || "", codeEtablissement:e.code_etablissement || "", nom:e.nom || "", matricule:e.matricule || "", regime:e.regime_gestion || "", codeRegime:e.code_regime || "", commune:e.commune || "", chef:e.nom_chef || "", emailChef:e.email_chef || "", observations:e.observations || "" };
+      }));
     };
     loadGeography();
     return () => { cancelled = true; };
@@ -137,12 +153,18 @@ function App() {
     setNotice("Pool enregistré et rattaché à sa province dans Supabase.");
   };
 
-  const addCentre = (e) => {
+  const addCentre = async (e) => {
     e.preventDefault();
-    setCentres([...centres, centreForm]);
+    const selectedPool = pools.find(p => p.id === centreForm.pool);
+    if (!selectedPool) { setNotice("Sélectionnez un pool déjà enregistré."); return; }
+    const payload = { pool_id:selectedPool.id, nom:centreForm.nom.trim(), code:centreForm.code.trim(), implantation:centreForm.implantation.trim(), commune:centreForm.commune.trim(), ecole_hote:centreForm.hote.trim() };
+    const { data, error } = await supabase.from("centres").insert(payload).select("id, pool_id, nom, code, implantation, commune, ecole_hote").single();
+    if (error) { setNotice("Impossible d'enregistrer le centre : " + error.message); return; }
+    const province = provinces.find(p => p.id === selectedPool.province_id) || {};
+    setCentres(current => [...current, { id:data.id, pool_id:data.pool_id, province:province.nom || "", codeProvince:province.code || "", pool:selectedPool.nom, poolCode:selectedPool.code, nom:data.nom, code:data.code, implantation:data.implantation, commune:data.commune, hote:data.ecole_hote, location:"" }]);
     setCentreForm({ province: "", codeProvince: "", pool: "", nom: "", code: "", implantation: "", commune: "", hote: "", location: "" });
     setShowCentreForm(false);
-    setNotice("Centre ajouté à cette démonstration. La sauvegarde permanente sera activée avec la base de données.");
+    setNotice("Centre enregistré durablement dans Supabase.");
   };
   const addCandidate = (e) => {
     e.preventDefault();
@@ -334,7 +356,12 @@ function App() {
           {active === "Tableau de bord" && <Dashboard centres={centres.length} candidates={candidates.length} onNav={nav}/>}
           {active === "Centres d'examen" && <section className="panel module-panel">
             <div className="panel-title"><div><h3>Centres d'examen</h3><p>Créez d'abord un centre. Ensuite, entrez dans sa fiche pour consulter les établissements qui lui sont rattachés.</p></div><button className="primary-button" onClick={() => {setShowCentreForm(!showCentreForm);setSelectedCentreDetail("");}}><Plus size={16}/> Nouveau centre</button></div>
-            {showCentreForm && <form className="form-grid" onSubmit={addCentre}>{[["province","Province"],["codeProvince","Code province"],["pool","Code pool"],["nom","Nom du centre"],["code","Code centre"],["implantation","Implantation"],["commune","Commune du centre"],["hote","École hôte"],["location","Localisation"]].map(([key,label])=><label key={key}>{label}<input required value={centreForm[key]} onChange={e=>setCentreForm({...centreForm,[key]:e.target.value})}/></label>)}<button className="primary-button" type="submit">Enregistrer le centre</button></form>}
+            {showCentreForm && <form className="form-grid" onSubmit={addCentre}>
+              <label>Province<select required value={centreForm.province} onChange={e=>{const p=provinces.find(x=>x.id===e.target.value);setCentreForm({...centreForm,province:e.target.value,codeProvince:p?.code||"",pool:""});}}><option value="">Choisir une province</option>{provinces.map(p=><option key={p.id} value={p.id}>{p.nom} — {p.code}</option>)}</select></label>
+              <label>Pool<select required value={centreForm.pool} onChange={e=>setCentreForm({...centreForm,pool:e.target.value})}><option value="">Choisir un pool</option>{pools.filter(p=>p.province_id===centreForm.province).map(p=><option key={p.id} value={p.id}>{p.nom} — {p.code}</option>)}</select></label>
+              {[["nom","Nom du centre"],["code","Code centre"],["implantation","Implantation"],["commune","Commune du centre"],["hote","École hôte"]].map(([key,label])=><label key={key}>{label}<input required value={centreForm[key]} onChange={e=>setCentreForm({...centreForm,[key]:e.target.value})}/></label>)}
+              <button className="primary-button" type="submit" disabled={!pools.length}>Enregistrer le centre</button>
+            </form>}
             {!selectedCentreDetail ? <><div className="table-tools"><b>{centres.length} centre(s) créé(s)</b><span>Cliquez sur un centre pour ouvrir sa liste d'établissements.</span></div><div className="quick-grid">{centres.map(c=>{const nb=etablissements.filter(e=>e.centre===c.nom).length;return <button className="quick-item" key={c.nom} onClick={()=>{setSelectedCentreDetail(c.nom);setShowCentreForm(false);}}><div className="quick-icon"><Building2 size={20}/></div><div><b>{c.nom}</b><span>{c.province} · Commune : {c.commune || "Non renseignée"} · {nb} établissement(s)</span></div><span className="quick-arrow">Entrer ›</span></button>;})}</div></> :
             (()=>{const centre=centres.find(c=>c.nom===selectedCentreDetail)||{};const rows=etablissements.filter(e=>e.centre===selectedCentreDetail).sort((a,b)=>(Number(a.ordre)||9999)-(Number(b.ordre)||9999)||a.nom.localeCompare(b.nom,"fr"));return <><div className="button-row" style={{justifyContent:"space-between",flexWrap:"wrap"}}><button className="secondary-button" onClick={()=>setSelectedCentreDetail("")}>← Retour aux centres</button><button className="primary-button" onClick={()=>printCentreEtablissements(selectedCentreDetail)}><Printer size={16}/> Imprimer la liste des établissements</button></div><h3 style={{marginTop:20}}>Centre : {selectedCentreDetail}</h3><p className="subtitle">Province : {centre.province} · Pool : {centre.pool} · Commune : {centre.commune} · Code : {centre.code}</p><div className="table-tools"><b>{rows.length} établissement(s) rattaché(s)</b><span>Les effectifs, filles (F) et garçons (G), sont calculés depuis les listes nominales.</span></div><DataTable headers={["Option","N° ORRD/ORD","Code établissement","Établissements","Commune","Effectifs","F","G","Obs."]} rows={rows.map(e=>{const cs=candidates.filter(k=>k.etablissement===e.nom);const f=cs.filter(k=>(k.sexe||"").toUpperCase()==="F").length;const g=cs.filter(k=>["M","G"].includes((k.sexe||"").toUpperCase())).length;return [e.option,e.ordre,e.codeEtablissement,e.nom,e.commune||centre.commune,cs.length,f,g,e.observations];})}/></>;})()}
           </section>}
@@ -361,11 +388,15 @@ function App() {
             <div className="panel-title"><div><h3>Enregistrement des établissements</h3><p>Enregistrez d'abord les informations administratives de chaque établissement, puis créez séparément le compte de son chef.</p></div></div>
             <form className="form-grid" onSubmit={e=>{
               e.preventDefault();
-              if(!centres.some(c=>c.nom===etabForm.centre)){setNotice("Veuillez d'abord créer et sélectionner un centre.");return;}
+              const selectedCentre=centres.find(c=>c.nom===etabForm.centre);
+              if(!selectedCentre?.id){setNotice("Veuillez d'abord créer et sélectionner un centre enregistré.");return;}
               if(etablissements.some(x=>x.nom.trim().toLowerCase()===etabForm.nom.trim().toLowerCase())){setNotice("Cet établissement existe déjà.");return;}
-              setEtablissements([...etablissements,{...etabForm,commune:(centres.find(c=>c.nom===etabForm.centre)||{}).commune||""}]);
+              const payload={centre_id:selectedCentre.id,option:etabForm.option.trim(),numero_ordre:etabForm.ordre.trim(),code_etablissement:etabForm.codeEtablissement.trim(),nom:etabForm.nom.trim(),matricule:etabForm.matricule.trim(),regime_gestion:etabForm.regime.trim(),code_regime:etabForm.codeRegime.trim(),commune:selectedCentre.commune||"",nom_chef:etabForm.chef.trim(),email_chef:etabForm.emailChef.trim(),observations:etabForm.observations.trim()};
+              const {data,error}=await supabase.from("etablissements").insert(payload).select("id").single();
+              if(error){setNotice("Impossible d'enregistrer l'établissement : "+error.message);return;}
+              setEtablissements(current=>[...current,{...etabForm,id:data.id,centre_id:selectedCentre.id,commune:selectedCentre.commune||""}]);
               setEtabForm({option:"CTEB",ordre:"",codeEtablissement:"",nom:"",matricule:"",regime:"",codeRegime:"",commune:"",centre:"",chef:"",emailChef:"",observations:""});
-              setNotice("Établissement enregistré. Vous pouvez maintenant créer séparément le compte de son chef.");
+              setNotice("Établissement enregistré durablement. Vous pouvez maintenant créer séparément le compte de son chef.");
             }}>
               <label>Centre d'examen<select required value={etabForm.centre} onChange={e=>{const centre=centres.find(c=>c.nom===e.target.value);setEtabForm({...etabForm,centre:e.target.value,commune:centre?.commune||""});}}><option value="">Choisir un centre déjà créé</option>{centres.map((c,i)=><option key={i} value={c.nom}>{c.nom} — {c.code}</option>)}</select></label>
               <label>Commune (automatique)<input readOnly value={etabForm.commune} placeholder="Reprise depuis le centre sélectionné"/></label>
